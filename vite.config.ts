@@ -84,6 +84,14 @@ export default defineConfig(() => {
     },
     build: {
       sourcemap: true,
+      rollupOptions: {
+        // bench/ is a standalone page outside the Vue app, so its measurements
+        // are not affected by the demo layout.
+        input: {
+          main: resolve(projectRoot, 'index.html'),
+          bench: resolve(projectRoot, 'bench/index.html'),
+        },
+      },
     },
 
     assetsInclude: ['**/*.glb'],
