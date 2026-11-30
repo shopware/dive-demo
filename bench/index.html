@@ -1018,6 +1018,7 @@ function placeHidden(mode, host) {
   if (mode === 'offscreen') host.style.cssText = 'position:fixed;left:-300vw;top:0';
   bay.append(host);
 }
+/** One renderer for all hide modes of a size: a renderer per mode made phones run out of memory. */
 async function scenarioH(cfg, signal, emit) {
   const base = rowBase('H', 'webgl', cfg.size);
   const built = buildScene(LOADS[cfg.load]);
@@ -1027,11 +1028,15 @@ async function scenarioH(cfg, signal, emit) {
     clearStage();
     $('bay-box').hidden = false;
     $('slot-a').append(rig.makeShown());
-    placeHidden(cfg.mode.id, rig.host);
-    mountStage(cfg.size, rig.preview, `H · ${cfg.mode.label} · ${cfg.size.label} · WebGL`);
-    const p = await phase(rig.frameAll, cfg.durationMs, signal, WARMUP_MS);
-    const [verdict, text] = copyVerdict(p);
-    emit({ ...base, step: cfg.mode.label, mode: cfg.mode.id, ...p, ...rig.check(), verdict, finding: rig.lost() ? 'Kontext verloren.' : text });
+    for (const mode of cfg.modes) {
+      rig.host.remove();
+      $('bay').replaceChildren();
+      placeHidden(mode.id, rig.host);
+      mountStage(cfg.size, rig.preview, `H · ${mode.label} · ${cfg.size.label} · WebGL`);
+      const p = await phase(rig.frameAll, cfg.durationMs, signal, WARMUP_MS);
+      const [verdict, text] = copyVerdict(p);
+      emit({ ...base, step: mode.label, mode: mode.id, ...p, ...rig.check(), verdict, finding: rig.lost() ? 'Kontext verloren.' : text });
+    }
   } finally {
     if (rig) rig.dispose();
     built.dispose();
@@ -1495,9 +1500,9 @@ function buildJobs() {
     jobs.push({ scenario: 'M', backend: 'webgl', size, label: `M · ${size.label}`, secs: 7 + d * 7 + MOVES_MS / 1000,
       run: (signal, emit) => scenarioM({ size, load, durationMs }, signal, emit) });
   }
-  if (scenarios.includes('H')) for (const size of sizes) for (const mode of modes) {
-    jobs.push({ scenario: 'H', backend: 'webgl', size, label: `H · ${mode.label} · ${size.label}`, secs: 3 + d,
-      run: (signal, emit) => scenarioH({ size, load, durationMs, mode }, signal, emit) });
+  if (scenarios.includes('H') && modes.length) for (const size of sizes) {
+    jobs.push({ scenario: 'H', backend: 'webgl', size, label: `H · ${size.label}`, secs: 3 + modes.length * (d + WARMUP_MS / 1000),
+      run: (signal, emit) => scenarioH({ size, load, durationMs, modes }, signal, emit) });
   }
   if (scenarios.includes('S')) {
     const size = sizes[0];
