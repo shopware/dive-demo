@@ -1586,6 +1586,7 @@ function runCard(id, d) {
   const when = typeof d.createdAt === 'string' ? new Date(d.createdAt) : null;
   const scenarios = [...new Set(results.map((r) => r && r.scenario).filter((s) => SCENARIOS.includes(s)))].join(', ');
   const meta = [
+    d.partial ? 'unvollständig' : null,
     env.browser, env.os, env.gpu,
     num(d.vsyncHz) ? `${nf0.format(d.vsyncHz)} Hz` : null,
     d.load ? `Last ${d.load}` : null,
@@ -1640,7 +1641,7 @@ function renderRuns() {
 const cell = (v) => String(v ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ');
 function mdForRun(d) {
   const env = d.env || {};
-  const head = `### ${cell(d.note || 'Lauf')}: ${[env.browser, env.os, env.gpu].filter(Boolean).map(cell).join(', ')}, Last ${cell(d.load)}, ${cell(d.durationS)} s, ${cell(d.vsyncHz ?? '?')} Hz, ${cell(d.createdAt || '')}`;
+  const head = `### ${cell(d.note || 'Lauf')}${d.partial ? ' (unvollständig)' : ''}: ${[env.browser, env.os, env.gpu].filter(Boolean).map(cell).join(', ')}, Last ${cell(d.load)}, ${cell(d.durationS)} s, ${cell(d.vsyncHz ?? '?')} Hz, ${cell(d.createdAt || '')}`;
   const lines = [head, '', '| Szenario | Schritt | Backend | Haupt-Canvas | Bilder/s | CPU p50/p95 ms | Kopie klein p50/p95 ms | Kopie voll p50/p95 ms | Abw. klein/voll | Befund |', '|---|---|---|---|---:|---:|---:|---:|---:|---|'];
   for (const r of (Array.isArray(d.results) ? d.results : [])) {
     if (!r || typeof r !== 'object') continue;
@@ -1657,6 +1658,11 @@ function buildMarkdown() {
 
 // ---------- persistence ----------
 let runStartedAt = null;
+let runId = null;
+/** Stored after every step, because a phone may kill the tab in the middle of a run. */
+function savePartial() {
+  try { state.db.put(runId, { ...currentDoc(), partial: true }); } catch { /* the final save reports it */ }
+}
 function currentDoc() {
   return {
     createdAt: (runStartedAt || new Date()).toISOString(),
@@ -1674,7 +1680,7 @@ function currentDoc() {
 }
 function saveRun(doc) {
   try {
-    state.db.add(doc);
+    state.db.put(runId, doc);
     setStatus('Messung fertig und in diesem Browser gespeichert.', 'good');
   } catch (e) {
     setStatus('Messung fertig, aber nicht gespeichert (' + msg(e) + '). Kopiere die Werte als Markdown.', 'bad');
@@ -1691,7 +1697,7 @@ function initDb() {
   };
   const write = (runs) => { localStorage.setItem(RUNS_KEY, JSON.stringify(runs)); show(runs); };
   state.db = {
-    add(data) { write([{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, data }, ...read()].slice(0, 200)); },
+    put(id, data) { write([{ id, data }, ...read().filter((r) => r.id !== id)].slice(0, 200)); },
     remove(id) { write(read().filter((r) => r.id !== id)); },
   };
   setRunsNote('');
@@ -1738,6 +1744,7 @@ async function start(ev) {
   state.abort = new AbortController();
   state.session = [];
   runStartedAt = new Date();
+  runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   setRunning(true);
   setStatus('Messung läuft. Lass den Tab sichtbar.', '');
   renderSession();
@@ -1745,7 +1752,7 @@ async function start(ev) {
   const vs = await estimateVsync();
   if (vs && vs < state.vsyncMs) { state.vsyncMs = vs; renderEnv(); }
   $('stage').scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  const emit = (row) => { state.session.push(row); renderSession(); };
+  const emit = (row) => { state.session.push(row); renderSession(); savePartial(); };
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
     setProgress(i, jobs.length, job);
@@ -1764,7 +1771,7 @@ async function start(ev) {
   setRunning(false);
   clearStage();
   renderSession();
-  if (aborted) setStatus('Abgebrochen. Unvollständige Läufe werden nicht gespeichert.', 'warn');
+  if (aborted) setStatus('Abgebrochen. Die bisherigen Schritte bleiben als unvollständiger Lauf gespeichert.', 'warn');
   else if (state.session.length) await saveRun(currentDoc());
   if (state.runsDirty) renderRuns();
   showStill();
