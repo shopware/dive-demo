@@ -552,7 +552,7 @@ async function makeRenderer(canvas, backend, size) {
   r.outputColorSpace = T.SRGBColorSpace;
   await r.init();
   if (backend === 'webgpu' && !r.backend.isWebGPUBackend) {
-    try { r.dispose(); } catch { /* nothing to free */ }
+    freeRenderer(r);
     throw new Error('WebGPU nicht verfügbar: three ist auf WebGL ausgewichen.');
   }
   return r;
@@ -603,6 +603,22 @@ function hasPicture(src) {
     }
     return max - min > 12;
   } catch { return false; }
+}
+
+// iOS keeps the memory of a dropped canvas until it is collected, and kills the tab
+// when too much piles up. Shrinking the canvas and losing its context frees it at once.
+function freeCanvas(...canvases) {
+  for (const c of canvases) { if (c) { try { c.width = 0; c.height = 0; } catch { /* transferred or gone */ } } }
+}
+function freeRenderer(r) {
+  if (!r) return;
+  const gl = r.backend && r.backend.gl;
+  const canvas = r.domElement;
+  try { r.dispose(); } catch { /* context or device may already be gone */ }
+  // Only for WebGL: Firefox stops presenting when a configured WebGPU canvas shrinks to zero.
+  if (!gl) return;
+  try { const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch { /* already lost */ }
+  freeCanvas(canvas);
 }
 
 // One WebGL renderer on a host canvas, plus the 2D canvases its views are copied into.
@@ -783,7 +799,7 @@ async function glRig(size, built, hostCanvas) {
     } catch { return { diffSmall: null, diffFull: null }; }
   }
   const lost = () => { try { return gl.isContextLost(); } catch { return true; } };
-  function dispose() { try { r.dispose(); } catch { /* context may already be gone */ } }
+  function dispose() { freeRenderer(r); freeCanvas(host, preview, preview2, shown); }
   return { r, gl, host, preview, events, mainCam, prevCam, frameHost, frameTwo, frameBatch, setOverhang, frameOverhang, checkOverhang, frameAll, makeShown, check, lost, dispose };
 }
 
@@ -1192,7 +1208,7 @@ async function scenarioS(cfg, signal, emit) {
   } finally {
     if (probe) probe.dispose();
     if (built) built.dispose();
-    if (r) { try { r.dispose(); } catch { /* nothing to free */ } }
+    if (r) { freeRenderer(r); }
   }
 }
 
@@ -1307,7 +1323,7 @@ async function scenarioZgl(cfg, signal, emit) {
     });
   } finally {
     if (rig) rig.dispose();
-    if (r2) { try { r2.dispose(); } catch { /* already gone */ } }
+    if (r2) { freeRenderer(r2); }
     built.dispose();
   }
 }
@@ -1457,7 +1473,7 @@ async function scenarioZgpu(cfg, signal, emit) {
   } finally {
     if (r) {
       for (const t of targets) { try { t.dispose(); } catch { /* renderer may already be gone */ } }
-      try { r.dispose(); } catch { /* device may already be gone */ }
+      freeRenderer(r);
     }
     built.dispose();
   }
