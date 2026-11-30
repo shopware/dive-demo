@@ -1,0 +1,1833 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host-Canvas-Messstand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+/* Layout: a test bench. Setup panel beside the live stage, readout tables full width below. */
+:root {
+  --bg: #f2f5f6;
+  --surface: #ffffff;
+  --sunken: #e6ecee;
+  --fg: #13212a;
+  --muted: #566872;
+  --line: #d3dbdf;
+  --accent: #0b6a8c;
+  --accent-ink: #ffffff;
+  --sm: #0e8a74;
+  --sh: #8150c8;
+  --sz: #a55a14;
+  --good: #2c7a4b;
+  --warn: #9a5b00;
+  --warn-bg: #fbf1e1;
+  --bad: #b3261e;
+  --bad-bg: #fbe9e7;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1215; --surface: #141b1f; --sunken: #0a0e10; --fg: #e2eaee; --muted: #93a3ab; --line: #26323a;
+    --accent: #4fb0d8; --accent-ink: #06151b; --sm: #3cc2a5; --sh: #b48bf0; --sz: #e39a52;
+    --good: #5cc58a; --warn: #e3a54a; --warn-bg: #2b2112; --bad: #f2786d; --bad-bg: #2d1614;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1215; --surface: #141b1f; --sunken: #0a0e10; --fg: #e2eaee; --muted: #93a3ab; --line: #26323a;
+  --accent: #4fb0d8; --accent-ink: #06151b; --sm: #3cc2a5; --sh: #b48bf0; --sz: #e39a52;
+  --good: #5cc58a; --warn: #e3a54a; --warn-bg: #2b2112; --bad: #f2786d; --bad-bg: #2d1614;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 14.5px; line-height: 1.55; }
+.wrap {
+  max-width: 1240px; margin: 0 auto;
+  padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px;
+}
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h1 { font-size: 1.95rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+.top { display: grid; gap: 10px; }
+.lede { max-width: 68ch; color: var(--muted); }
+.env { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+
+.scenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.scenario { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.scenario h2 { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+.scenario p { color: var(--muted); font-size: 0.88rem; }
+.scenario .pipe { font-family: var(--font-mono); font-size: 0.76rem; color: var(--fg); line-height: 1.6; }
+.tag { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; color: var(--accent-ink); background: var(--sm); flex: none; }
+[data-s="H"] .tag, .tag[data-s="H"] { background: var(--sh); }
+[data-s="Z"] .tag, .tag[data-s="Z"] { background: var(--sz); }
+[data-s="S"] .tag, .tag[data-s="S"] { background: var(--muted); }
+
+.bench { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 16px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label, legend { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+input[type="text"], select {
+  font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; min-width: 0; width: 100%;
+}
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.88rem; color: var(--fg); font-weight: 400; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.check.is-off { color: var(--muted); cursor: not-allowed; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+.estimate { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+button { font: inherit; cursor: pointer; }
+.btn { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 4px; padding: 8px 16px; font-weight: 600; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; font-size: 0.85rem; }
+.btn-ghost.armed { border-color: var(--bad); color: var(--bad); }
+.btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+:is(button, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.progress { display: grid; gap: 6px; }
+.bar { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 200ms ease; }
+#progress-text { font-family: var(--font-mono); font-size: 0.78rem; color: var(--fg); }
+.status { font-size: 0.85rem; min-height: 1.2em; }
+.status.good { color: var(--good); }
+.status.warn { color: var(--warn); }
+.status.bad { color: var(--bad); }
+
+.stage-col { display: grid; gap: 8px; min-width: 0; }
+.stage { position: relative; aspect-ratio: 16 / 9; max-width: 100%; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.stage-slot, .stage-slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.9rem; padding: 16px; text-align: center; }
+.cam-frame { position: absolute; top: 12px; right: 12px; margin: 0; width: clamp(120px, 30%, 300px); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; box-shadow: 0 2px 10px rgb(0 0 0 / 0.12); }
+.cam-frame figcaption { font-family: var(--font-mono); font-size: 0.72rem; padding: 4px 8px; border-bottom: 1px solid var(--line); color: var(--fg); }
+#cam-slot canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.caption { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); min-height: 1.2em; }
+.bay-box { display: grid; gap: 4px; }
+.bay { position: relative; height: 96px; overflow: hidden; background: var(--sunken); border: 1px dashed var(--line); border-radius: var(--radius); }
+.bay canvas { display: block; width: 160px; height: auto; }
+.bay .clip { width: 1px; height: 1px; overflow: hidden; }
+
+section.block { display: grid; gap: 12px; min-width: 0; }
+.block-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+th { font-size: 0.72rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; background: var(--surface); }
+tbody tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+th.num { text-align: right; }
+td.step { white-space: normal; min-width: 180px; }
+td.err { color: var(--bad); white-space: normal; min-width: 240px; }
+td.finding { white-space: normal; min-width: 280px; max-width: 460px; }
+td.finding.good { color: var(--good); }
+td.finding.warn { color: var(--warn); }
+td.finding.bad { color: var(--bad); }
+td.empty { color: var(--muted); text-align: center; padding: 22px 10px; white-space: normal; }
+td.suspect { color: var(--warn); background: var(--warn-bg); }
+.chip { display: inline-flex; align-items: center; gap: 7px; }
+.group-start td { border-top: 2px solid var(--line); }
+
+.runs { display: grid; gap: 14px; }
+.run { display: grid; gap: 8px; }
+.run-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+.run-head h3 { font-size: 0.98rem; font-weight: 600; overflow-wrap: anywhere; }
+.run-meta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.run summary { cursor: pointer; width: max-content; font-size: 0.85rem; color: var(--accent); }
+.run details > .table-wrap { margin-top: 8px; }
+.empty-state { color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 20px; }
+#runs-note { font-size: 0.85rem; color: var(--muted); }
+#md-fallback { width: 100%; min-height: 180px; font-family: var(--font-mono); font-size: 0.78rem; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+
+.read ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.read li span { color: var(--muted); }
+
+@media (max-width: 900px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .stage-col { order: -1; }
+}
+@media (max-width: 680px) {
+  .row2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header class="top">
+    <p class="eyebrow">DIVE · WebGL-Host und Canvas-Lebenszyklus</p>
+    <h1>Host-Canvas-Messstand</h1>
+    <p class="lede">Prüft pro Browser vier offene Fragen zum Multi-View-Konzept: Übersteht ein WebGL-Kontext den Umzug seines Canvas im DOM, was kostet ein Host-Canvas, das im Dokument hängt, aber nicht zu sehen ist, was passiert, wenn jemand das Canvas mit dem Kontext von außen aus dem DOM entfernt, und welche Schatten zeigen Views mit unterschiedlichen Layer-Masken. Jeder fertige Lauf wird in diesem Browser gespeichert.</p>
+    <p class="env" id="env">Erkenne Browser und Grafikkarte …</p>
+  </header>
+
+  <section class="scenarios" aria-label="Szenarien">
+    <article class="scenario" data-s="M">
+      <h2><span class="tag">M</span>Umzug</h2>
+      <p>Das Host-Canvas wandert im laufenden Betrieb von einem Container in einen anderen. Geprüft wird, ob der Kontext lebt, ob Ressourcen neu hochgeladen werden und was der Frame direkt danach kostet.</p>
+      <p class="pipe">Host in Slot 1 → fünf Kopier-Varianten → <code>slot2.append(host)</code> → 20 weitere Umzüge</p>
+    </article>
+    <article class="scenario" data-s="H">
+      <h2><span class="tag">H</span>Versteckter Host</h2>
+      <p>Der Kontext liegt auf einem Canvas, das im Dokument hängt, aber keiner View gehört. Jede View wird kopiert. Verglichen werden acht Arten, das Canvas zu verstecken.</p>
+      <p class="pipe">Kamera → Ecke des Hosts → drawImage → kleines Canvas<br>Hauptansicht → Host → drawImage → Haupt-Canvas</p>
+    </article>
+    <article class="scenario" data-s="Z">
+      <h2><span class="tag">Z</span>Canvas zerstört</h2>
+      <p>Das Canvas mit dem Kontext wird von außen aus dem DOM entfernt, wieder eingehängt, der Kontext geht verloren, der Renderer wird neu aufgebaut. Unter WebGPU dasselbe mit zwei CanvasTargets.</p>
+      <p class="pipe"><code>slot.replaceChildren()</code> → wieder einhängen → <code>loseContext()</code> → Neuaufbau</p>
+    </article>
+    <article class="scenario" data-s="S">
+      <h2><span class="tag">S</span>Schatten</h2>
+      <p>Zwei Views mit unterschiedlichen Layer-Masken teilen sich eine Schattenkarte. Geprüft wird, welche Schatten jede View zeigt, wenn die Karte je Kamera oder nur einmal pro Frame gerendert wird, und was der zweite Schatten-Render kostet.</p>
+      <p class="pipe">Boden · Würfel A (Ebene 1) · Würfel B (Ebene 2)<br>View „alles“ sieht A und B, View „ohne B“ nur A</p>
+    </article>
+  </section>
+
+  <div class="bench">
+    <form class="panel" id="setup" novalidate>
+      <div class="field">
+        <label for="note">Gerät</label>
+        <input id="note" name="note" type="text" autocomplete="off" placeholder="z. B. MacBook Pro M1 Pro">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="load">Szenenlast</label>
+          <select id="load" name="load">
+            <option value="leicht">Leicht · 1,0 Mio. Dreiecke</option>
+            <option value="mittel">Mittel · 4,1 Mio. Dreiecke</option>
+            <option value="schwer" selected>Schwer · 13,1 Mio. Dreiecke</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="duration">Messdauer je Schritt</label>
+          <select id="duration" name="duration">
+            <option value="3">3 s</option>
+            <option value="5" selected>5 s</option>
+            <option value="10">10 s</option>
+          </select>
+        </div>
+      </div>
+      <fieldset>
+        <legend>Szenarien</legend>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="sc-M" name="scenario" value="M" checked>M · Umzug</label>
+          <label class="check"><input type="checkbox" id="sc-H" name="scenario" value="H" checked>H · Versteckter Host</label>
+          <label class="check"><input type="checkbox" id="sc-Z" name="scenario" value="Z" checked>Z · Canvas zerstört</label>
+          <label class="check"><input type="checkbox" id="sc-S" name="scenario" value="S" checked>S · Schatten</label>
+        </div>
+        <p class="hint">S läuft einmal je Backend auf der kleinsten gewählten Größe. M und H laufen unter WebGL. Z läuft einmal je Backend, auf der größten gewählten Größe und mit zusätzlichen 24 Geometrien und 24 Texturen, damit der Neuaufbau etwas hochzuladen hat.</p>
+      </fieldset>
+      <fieldset>
+        <legend>H · Arten, den Host zu verstecken</legend>
+        <div class="checks" id="modes"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Größe des Haupt-Canvas</legend>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="s-fhd" name="size" value="fhd" checked>1920 × 1080 @1x</label>
+          <label class="check"><input type="checkbox" id="s-mbp" name="size" value="mbp" checked>1512 × 982 @2x</label>
+          <label class="check"><input type="checkbox" id="s-5k" name="size" value="5k" checked>2560 × 1440 @2x</label>
+        </div>
+        <p class="hint">Die Pixeldichte wird simuliert. Das Kamerabild ist immer 320 × 180 in derselben Dichte.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Z · Backend</legend>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="b-webgl" name="backend" value="webgl" checked>WebGL</label>
+          <label class="check"><input type="checkbox" id="b-webgpu" name="backend" value="webgpu" checked>WebGPU</label>
+        </div>
+        <p class="hint" id="webgpu-hint" hidden>WebGPU ist in diesem Browser nicht verfügbar.</p>
+      </fieldset>
+      <p class="estimate" id="estimate"></p>
+      <div class="buttons">
+        <button type="submit" id="start" class="btn" disabled>Messung starten</button>
+        <button type="button" id="cancel" class="btn-ghost" hidden>Abbrechen</button>
+      </div>
+      <div class="progress" id="progress" hidden>
+        <div class="bar"><span id="bar"></span></div>
+        <p id="progress-text"></p>
+      </div>
+      <p class="status" id="status" role="status">Lade three.js 0.187 …</p>
+    </form>
+
+    <section class="stage-col" aria-label="Live-Bild">
+      <div class="stage" id="stage">
+        <div class="stage-slot" id="slot-a"></div>
+        <div class="stage-slot" id="slot-b"></div>
+        <figure class="cam-frame" id="cam-frame" hidden>
+          <figcaption>Kamera 1</figcaption>
+          <div id="cam-slot"></div>
+        </figure>
+        <p class="stage-empty" id="stage-empty">Die Szene erscheint, sobald three.js geladen ist.</p>
+      </div>
+      <p class="caption" id="stage-caption"></p>
+      <div class="bay-box" id="bay-box" hidden>
+        <p class="hint">Host-Ablage: Hier hängt bei Szenario H das Canvas mit dem Kontext.</p>
+        <div class="bay" id="bay"></div>
+      </div>
+      <p class="hint">Lass den Tab während der Messung sichtbar. Slot 1 und Slot 2 liegen deckungsgleich übereinander, ein Umzug ist deshalb im Bild nicht zu sehen.</p>
+    </section>
+  </div>
+
+  <section class="block" aria-labelledby="session-title">
+    <div class="block-head">
+      <h2 id="session-title">Diese Messung</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="session-head"></thead>
+        <tbody id="session-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="runs-title">
+    <div class="block-head">
+      <h2 id="runs-title">Gespeicherte Läufe</h2>
+      <span class="block-actions"><button type="button" class="btn-ghost" id="save-json">JSON herunterladen</button> <button type="button" class="btn-ghost" id="copy-md">Als Markdown kopieren</button></span>
+    </div>
+    <p id="runs-note"></p>
+    <textarea id="md-fallback" hidden readonly aria-label="Markdown zum Kopieren"></textarea>
+    <div class="runs" id="runs"></div>
+  </section>
+
+  <section class="block read" aria-labelledby="read-title">
+    <h2 id="read-title">So liest du die Werte</h2>
+    <ul>
+      <li>M, „Host ragt hinaus“: <span>Der Zeichenpuffer ist breiter als die Hauptansicht, beide Kamerabilder liegen im abgeschnittenen Überstand. Bleibt die Zeile bei „erst beide gerendert“, darf das Host-Canvas größer sein als seine View.</span></li>
+      <li>M, die Varianten vor dem Umzug: <span>Sie trennen, was eine Kopie teuer macht. Vergleiche jede mit „Vorher“: „Host unskaliert“ prüft die CSS-Skalierung, „Zwei Kamerabilder“ eine zweite kleine Kopie pro Frame (ihre Zeit steht im Befund), „erst beide gerendert“ dieselben zwei Kopien ohne Render dazwischen, „Hauptansicht zusätzlich kopiert“ die große Kopie bei sichtbarem Host.</span></li>
+      <li>M, Schritt „Umzug“: <span>Der Befund nennt, ob der Kontext lebt, ob <code>renderer.info.memory</code> gleich geblieben ist (also nichts neu hochgeladen wurde) und was der erste Frame danach gekostet hat. „Nachher“ sollte „Vorher“ gleichen.</span></li>
+      <li>M, Schritt „Umzüge im Betrieb“: <span>Alle 250 ms ein Umzug. Der Befund zeigt nur die Frames direkt nach einem Umzug, die Spalten den ganzen Schritt.</span></li>
+      <li>H: <span>Vergleiche jede Zeile mit „sichtbar, verkleinert“ und mit „nicht im DOM“. Bleiben CPU und Kopie-Zeiten bei der sichtbaren Referenz, taugt diese Art als neutraler Host.</span></li>
+      <li>Z, „aus dem DOM entfernt“: <span>Lebt der Kontext weiter, rendert der Renderer in ein Canvas, das niemand sieht. Die Kopie in die zweite View zeigt, was dieser Zustand pro Frame kostet.</span></li>
+      <li>S: <span>Die linke Bildhälfte ist die View „alles“, die rechte die View „ohne B“. Der Befund nennt, wie oft die Schattenkarte pro Frame gerendert wurde, mit welcher Maske, und welche Schatten jede View zeigt. Gelb heißt: Die View ohne B zeigt den Schatten von B. Rot heißt: Einer View fehlt ein Schatten. Die Kosten-Zeilen vergleichen Bilder/s und Frame-Zeit.</span></li>
+      <li>Z, „Neuaufbau“: <span>Zeit vom Verwerfen des alten Renderers bis zum ersten fertigen Bild eines neuen auf einem neuen Canvas. Das ist der Preis eines echten Kontext-Umzugs für diese Szene.</span></li>
+      <li>CPU je Frame: <span>Wie lange der Main-Thread pro Frame im Rendern und Kopieren steckt. Hohe Werte heißen, dass der Browser auf die GPU wartet.</span></li>
+      <li>Kopie-Zeiten: <span>Nur die Zeit im <code>drawImage</code>-Aufruf. Über 1,5 ms im p95 ist gelb markiert. Safari und Firefox messen nur auf 1 ms genau.</span></li>
+      <li>Abweichung: <span>Größter Unterschied eines Farbkanals (0 bis 255) zwischen Original und Kopie, klein / voll, nur unter WebGL. 0 heißt pixelgleich.</span></li>
+    </ul>
+  </section>
+</main>
+
+<script type="module">
+const SIZES = [
+  { id: 'fhd', label: '1920 × 1080 @1x', w: 1920, h: 1080, dpr: 1 },
+  { id: 'mbp', label: '1512 × 982 @2x', w: 1512, h: 982, dpr: 2 },
+  { id: '5k', label: '2560 × 1440 @2x', w: 2560, h: 1440, dpr: 2 },
+];
+const PREVIEW = { w: 320, h: 180 };
+const LOADS = { leicht: 60, mittel: 250, schwer: 800 };
+const BALLAST = 24;
+const SCENARIOS = ['M', 'H', 'Z', 'S'];
+const SCENARIO_NAMES = { M: 'Umzug', H: 'Versteckter Host', Z: 'Canvas zerstört', S: 'Schatten' };
+const HIDE_MODES = [
+  { id: 'visible', label: 'sichtbar, verkleinert (Referenz)' },
+  { id: 'covered', label: 'verdeckt vom View-Canvas' },
+  { id: 'opacity', label: 'opacity: 0' },
+  { id: 'visibility', label: 'visibility: hidden' },
+  { id: 'display', label: 'display: none' },
+  { id: 'offscreen', label: 'außerhalb des Fensters' },
+  { id: 'clip', label: 'auf 1 × 1 px beschnitten' },
+  { id: 'detached', label: 'nicht im DOM (Referenz)' },
+];
+const BACKEND_NAMES = { webgl: 'WebGL', webgpu: 'WebGPU' };
+const WARMUP_MS = 1500;
+const PAUSE_MS = 300;
+const MOVE_EVERY_MS = 250;
+const MOVES_MS = 5000;
+const COPY_SUSPECT_MS = 1.5;
+const NOTE_KEY = 'host-canvas-bench-note';
+const RUNS_KEY = 'host-canvas-bench-runs';
+const ABORT = Symbol('abort');
+
+const $ = (id) => document.getElementById(id);
+const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const state = {
+  T: null, env: null, vsyncMs: 1000 / 60, running: false, abort: null,
+  session: [], db: null, runs: [], runsDirty: false, still: null, stillPromise: null,
+  openRuns: new Set(), openInit: false,
+};
+
+// ---------- small helpers ----------
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const now = () => performance.now();
+const msg = (e) => (e && e.message) ? e.message : String(e);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+function pct(a, p) {
+  if (!a || !a.length) return null;
+  const s = Float64Array.from(a).sort();
+  const i = Math.min(s.length - 1, Math.max(0, Math.round((p / 100) * (s.length - 1))));
+  return s[i];
+}
+const median = (a) => pct(a, 50);
+const maxOf = (a) => (a && a.length) ? Math.max(...a) : null;
+const round2 = (v) => (v == null || !Number.isFinite(v)) ? null : Math.round(v * 100) / 100;
+const fmt = (v, nf = nf1) => num(v) == null ? '–' : nf.format(v);
+const fmtPair = (a, b, nf = nf2) => (num(a) == null && num(b) == null) ? '–' : `${fmt(a, nf)} / ${fmt(b, nf)}`;
+const ms1 = (v) => num(v) == null ? '–' : `${nf1.format(v)} ms`;
+const storage = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked: the note is only a convenience */ } },
+};
+function once(el, type, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { el.removeEventListener(type, on); resolve(false); }, timeoutMs);
+    function on() { clearTimeout(timer); resolve(true); }
+    el.addEventListener(type, on, { once: true });
+  });
+}
+
+// ---------- environment ----------
+function parseBrowser() {
+  const ua = navigator.userAgent;
+  let m, browser = 'Unbekannter Browser', os = 'unbekanntes System';
+  if ((m = ua.match(/Edg\/(\d+)/))) browser = 'Edge ' + m[1];
+  else if ((m = ua.match(/Firefox\/(\d+)/))) browser = 'Firefox ' + m[1];
+  else if ((m = ua.match(/Chrome\/(\d+)/))) browser = 'Chrome ' + m[1];
+  else if ((m = ua.match(/Version\/(\d+(?:\.\d+)?).*Safari/))) browser = 'Safari ' + m[1];
+  if (/iPhone|iPad/.test(ua)) os = 'iOS';
+  else if (/Mac OS X/.test(ua)) os = 'macOS';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/Android/.test(ua)) os = 'Android';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  return { browser, os };
+}
+function gpuName() {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2');
+    if (!gl) return 'kein WebGL2';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    return String(name || 'unbekannte GPU');
+  } catch { return 'unbekannte GPU'; }
+}
+function estimateVsync() {
+  return new Promise((resolve) => {
+    const ts = [];
+    const timeout = setTimeout(() => resolve(null), 3000);
+    function tick(t) {
+      ts.push(t);
+      if (ts.length < 61) { requestAnimationFrame(tick); return; }
+      clearTimeout(timeout);
+      const d = [];
+      for (let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i - 1]);
+      resolve(median(d));
+    }
+    requestAnimationFrame(tick);
+  });
+}
+function renderEnv() {
+  const e = state.env;
+  const hz = state.vsyncMs ? Math.round(1000 / state.vsyncMs) : null;
+  $('env').textContent = [e.browser, e.os, e.gpu, hz ? `Display ${hz} Hz` : null, `DPR ${e.deviceDpr}`].filter(Boolean).join(' · ');
+}
+
+// ---------- scene ----------
+// `ballast` adds unique geometries and textures, so a rebuilt renderer has something to upload.
+function buildScene(count, ballast = 0) {
+  const T = state.T;
+  const scene = new T.Scene();
+  const owned = [];
+  scene.background = new T.Color(0xdde4e7);
+  scene.add(new T.HemisphereLight(0xffffff, 0x7f8f99, 1.1));
+  const sun = new T.DirectionalLight(0xffffff, 2.4);
+  sun.position.set(6, 11, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 40 });
+  scene.add(sun);
+  const groundGeo = new T.PlaneGeometry(30, 30);
+  const groundMat = new T.MeshStandardMaterial({ color: 0xc4ced3, roughness: 0.92 });
+  const ground = new T.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const geo = new T.TorusKnotGeometry(0.28, 0.09, 256, 32);
+  const mat = new T.MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 });
+  const mesh = new T.InstancedMesh(geo, mat, count);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  owned.push(groundGeo, groundMat, geo, mat, mesh);
+  const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), e = new T.Euler(), c = new T.Color();
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < count; i++) {
+    const r = 8 * Math.sqrt(rnd()), a = rnd() * Math.PI * 2;
+    p.set(Math.cos(a) * r, 0.45 + rnd() * 2.4, Math.sin(a) * r);
+    e.set(rnd() * 6.283, rnd() * 6.283, rnd() * 6.283);
+    q.setFromEuler(e);
+    const k = 0.6 + rnd() * 0.8;
+    s.set(k, k, k);
+    m.compose(p, q, s);
+    mesh.setMatrixAt(i, m);
+    c.setHSL(0.5 + rnd() * 0.3, 0.5, 0.52);
+    mesh.setColorAt(i, c);
+  }
+  scene.add(mesh);
+  for (let i = 0; i < ballast; i++) {
+    const size = 1024;
+    const data = new Uint8Array(size * size * 4);
+    for (let j = 0; j < data.length; j += 4) {
+      const v = ((j >> 2) ^ ((j >> 2) >> 10)) & 255;
+      data[j] = (v + i * 37) & 255; data[j + 1] = (v * 3 + i * 11) & 255; data[j + 2] = 200 - (v >> 1); data[j + 3] = 255;
+    }
+    const tex = new T.DataTexture(data, size, size);
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.generateMipmaps = true;
+    tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.needsUpdate = true;
+    const bGeo = new T.SphereGeometry(0.35, 200, 200);
+    const bMat = new T.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+    const ball = new T.Mesh(bGeo, bMat);
+    const a = (i / ballast) * Math.PI * 2;
+    ball.position.set(Math.cos(a) * 9.5, 0.35, Math.sin(a) * 9.5);
+    ball.frustumCulled = false; // uploaded on the first frame whatever the camera sees
+    scene.add(ball);
+    owned.push(tex, bGeo, bMat);
+  }
+  return { scene, dispose() { for (const o of owned) o.dispose(); } };
+}
+
+// ---------- stage ----------
+function mountStage(size, previewEl, caption) {
+  $('stage').style.aspectRatio = `${size.w} / ${size.h}`;
+  $('stage-empty').hidden = true;
+  if (previewEl) { $('cam-slot').replaceChildren(previewEl); $('cam-frame').hidden = false; }
+  else { $('cam-slot').replaceChildren(); $('cam-frame').hidden = true; }
+  setCaption(caption);
+}
+function setCaption(text) { $('stage-caption').textContent = text; }
+function clearStage() {
+  $('slot-a').replaceChildren(); $('slot-b').replaceChildren(); $('cam-slot').replaceChildren(); $('bay').replaceChildren();
+  $('bay-box').hidden = true;
+}
+
+// ---------- renderer and rigs ----------
+async function makeRenderer(canvas, backend, size) {
+  const T = state.T;
+  const r = new T.WebGPURenderer({ canvas, antialias: true, forceWebGL: backend === 'webgl' });
+  r.setPixelRatio(size.dpr);
+  r.setSize(size.w, size.h, false);
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = T.PCFShadowMap;
+  r.toneMapping = T.ACESFilmicToneMapping;
+  r.outputColorSpace = T.SRGBColorSpace;
+  await r.init();
+  if (backend === 'webgpu' && !r.backend.isWebGPUBackend) {
+    try { r.dispose(); } catch { /* nothing to free */ }
+    throw new Error('WebGPU nicht verfügbar: three ist auf WebGL ausgewichen.');
+  }
+  return r;
+}
+function makeCams(size) {
+  const T = state.T;
+  const mainCam = new T.PerspectiveCamera(45, size.w / size.h, 0.1, 100);
+  const prevCam = new T.PerspectiveCamera(40, PREVIEW.w / PREVIEW.h, 0.1, 100);
+  prevCam.position.set(-9, 7.5, 9);
+  prevCam.lookAt(0, 0.8, 0);
+  const animate = (ts) => {
+    const a = ts * 0.00012;
+    mainCam.position.set(Math.cos(a) * 13, 6, Math.sin(a) * 13);
+    mainCam.lookAt(0, 0.8, 0);
+  };
+  animate(0);
+  return { mainCam, prevCam, animate };
+}
+function memOf(r) {
+  const mem = (r && r.info && r.info.memory) || {};
+  const out = {};
+  for (const [k, v] of Object.entries(mem)) if (typeof v === 'number') out[k] = v;
+  return out;
+}
+function memText(mem) {
+  const parts = [];
+  if (num(mem.geometries) != null) parts.push(`${mem.geometries} Geometrien`);
+  if (num(mem.textures) != null) parts.push(`${mem.textures} Texturen`);
+  if (num(mem.total) != null) parts.push(`${nf0.format(mem.total / 1048576)} MB`);
+  return parts.join(', ') || 'keine Angabe';
+}
+const memSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const probe = document.createElement('canvas');
+probe.width = probe.height = 48;
+const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+// Whether a canvas shows a picture. Call it in the task that rendered into the canvas.
+function hasPicture(src) {
+  try {
+    probeCtx.clearRect(0, 0, 48, 48);
+    probeCtx.drawImage(src, 0, 0, 48, 48);
+    const d = probeCtx.getImageData(0, 0, 48, 48).data;
+    let min = 255, max = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      if (l < min) min = l;
+      if (l > max) max = l;
+    }
+    return max - min > 12;
+  } catch { return false; }
+}
+
+// One WebGL renderer on a host canvas, plus the 2D canvases its views are copied into.
+async function glRig(size, built, hostCanvas) {
+  const W = size.w, H = size.h, dpr = size.dpr, PW = PREVIEW.w, PH = PREVIEW.h;
+  const sw = PW * dpr, sh = PH * dpr, fw = W * dpr, fh = H * dpr;
+  const host = hostCanvas || document.createElement('canvas');
+  const events = { lost: 0, restored: 0 };
+  host.addEventListener('webglcontextlost', (ev) => { events.lost++; ev.preventDefault(); });
+  host.addEventListener('webglcontextrestored', () => { events.restored++; });
+  const preview = document.createElement('canvas');
+  preview.width = sw; preview.height = sh;
+  const pctx = preview.getContext('2d');
+  if (!pctx) throw new Error('Kein 2D-Kontext für das Kamerabild.');
+  let shown = null, mctx = null;
+  const r = await makeRenderer(host, 'webgl', size);
+  const gl = r.backend.gl;
+  const { mainCam, prevCam, animate } = makeCams(size);
+  try { await r.compileAsync(built.scene, mainCam); } catch { /* compiles on the first frame instead */ }
+
+  function renderCorner() {
+    r.setViewport(0, 0, PW, PH);
+    r.setScissor(0, 0, PW, PH);
+    r.setScissorTest(true);
+    r.render(built.scene, prevCam);
+  }
+  function renderMain() {
+    r.setScissorTest(false);
+    r.setViewport(0, 0, W, H);
+    r.render(built.scene, mainCam);
+  }
+  function copySmall() {
+    const t0 = now();
+    pctx.drawImage(host, 0, 0, sw, sh, 0, 0, sw, sh);
+    return now() - t0;
+  }
+  function copyFull() {
+    const t0 = now();
+    mctx.drawImage(host, 0, 0);
+    return now() - t0;
+  }
+  // The host shows the main view, only the camera image is copied.
+  function frameHost(ts) {
+    animate(ts);
+    renderCorner();
+    const small = copySmall();
+    renderMain();
+    return { small };
+  }
+  // The host shows the main view, two camera images are copied, each after its own render.
+  const preview2 = document.createElement('canvas');
+  preview2.width = sw; preview2.height = sh;
+  const pctx2 = preview2.getContext('2d');
+  function frameTwo(ts) {
+    animate(ts);
+    renderCorner();
+    const small = copySmall();
+    r.render(built.scene, mainCam); // scissor and viewport still on the corner
+    const t0 = now();
+    pctx2.drawImage(host, 0, 0, sw, sh, 0, 0, sw, sh);
+    const small2 = now() - t0;
+    renderMain();
+    return { small, small2 };
+  }
+  // Same two camera images, but both rendered side by side first and copied back to back.
+  function frameBatch(ts) {
+    animate(ts);
+    renderCorner();
+    r.setViewport(PW, 0, PW, PH);
+    r.setScissor(PW, 0, PW, PH);
+    r.render(built.scene, mainCam);
+    const small = copySmall();
+    const t0 = now();
+    pctx2.drawImage(host, sw, 0, sw, sh, 0, 0, sw, sh);
+    const small2 = now() - t0;
+    renderMain();
+    return { small, small2 };
+  }
+  /**
+   * The drawing buffer is wider than the main view; both camera images
+   * lie in the overhang, which the slot clips away.
+   */
+  function setOverhang(on) {
+    r.setSize(on ? W + PW : W, H, false);
+    host.style.cssText = on ? `right:auto;width:${((W + PW) / W) * 100}%` : '';
+    if (!on) host.removeAttribute('style');
+  }
+  function renderOverhang() {
+    r.setScissorTest(true);
+    r.setViewport(W, 0, PW, PH);
+    r.setScissor(W, 0, PW, PH);
+    r.render(built.scene, prevCam);
+    r.setViewport(W, PH, PW, PH);
+    r.setScissor(W, PH, PW, PH);
+    r.render(built.scene, mainCam);
+  }
+  function copyOverhang() {
+    const t0 = now();
+    pctx.drawImage(host, fw, 0, sw, sh, 0, 0, sw, sh);
+    const t1 = now();
+    pctx2.drawImage(host, fw, sh, sw, sh, 0, 0, sw, sh);
+    return { small: t1 - t0, small2: now() - t1 };
+  }
+  function frameOverhang(ts) {
+    animate(ts);
+    renderOverhang();
+    const res = copyOverhang();
+    r.setViewport(0, 0, W, H);
+    r.setScissor(0, 0, W, H);
+    r.render(built.scene, mainCam);
+    return res;
+  }
+  // Compares both overhang copies with the pixels they came from.
+  function checkOverhang() {
+    try {
+      animate(now());
+      renderOverhang();
+      copyOverhang();
+      return {
+        diffSmall: maxDiff(readGl(fw, 0, sw, sh), pctx.getImageData(0, 0, sw, sh).data, sw, sh),
+        diffSmall2: maxDiff(readGl(fw, sh, sw, sh), pctx2.getImageData(0, 0, sw, sh).data, sw, sh),
+      };
+    } catch { return { diffSmall: null, diffSmall2: null }; }
+  }
+  // The host belongs to no view, every view is copied.
+  function frameAll(ts) {
+    animate(ts);
+    renderCorner();
+    const small = copySmall();
+    renderMain();
+    return { small, full: copyFull() };
+  }
+  function makeShown() {
+    shown = document.createElement('canvas');
+    shown.width = fw; shown.height = fh;
+    mctx = shown.getContext('2d');
+    if (!mctx) throw new Error('Kein 2D-Kontext für das Haupt-Canvas.');
+    return shown;
+  }
+  function readGl(x, yTop, w, hh) {
+    const prev = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    const out = new Uint8Array(w * hh * 4);
+    gl.readPixels(x, fh - yTop - hh, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prev);
+    return out;
+  }
+  function maxDiff(glPx, img, w, hh) {
+    let max = 0;
+    for (let y = 0; y < hh; y++) {
+      const gy = hh - 1 - y; // readPixels rows run bottom-up
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, j = (gy * w + x) * 4;
+        for (let k = 0; k < 4; k++) {
+          const d = Math.abs(img[i + k] - glPx[j + k]);
+          if (d > max) max = d;
+        }
+      }
+    }
+    return max;
+  }
+  // One extra frame: compares each copy with the pixels it came from.
+  function check() {
+    try {
+      animate(now());
+      const out = { diffSmall: null, diffFull: null };
+      renderCorner();
+      copySmall();
+      out.diffSmall = maxDiff(readGl(0, 0, sw, sh), pctx.getImageData(0, 0, sw, sh).data, sw, sh);
+      renderMain();
+      if (mctx) {
+        copyFull();
+        const cw = Math.min(512, fw), ch = Math.min(512, fh);
+        const cx = Math.floor((fw - cw) / 2), cy = Math.floor((fh - ch) / 2);
+        out.diffFull = maxDiff(readGl(cx, cy, cw, ch), mctx.getImageData(cx, cy, cw, ch).data, cw, ch);
+      }
+      return out;
+    } catch { return { diffSmall: null, diffFull: null }; }
+  }
+  const lost = () => { try { return gl.isContextLost(); } catch { return true; } };
+  function dispose() { try { r.dispose(); } catch { /* context may already be gone */ } }
+  return { r, gl, host, preview, events, mainCam, prevCam, frameHost, frameTwo, frameBatch, setOverhang, frameOverhang, checkOverhang, frameAll, makeShown, check, lost, dispose };
+}
+
+// ---------- measuring ----------
+// A frame function may return `mark: true`; those frames are also collected on their own.
+function measure(frameFn, ms, signal, collect) {
+  return new Promise((resolve) => {
+    let start = null, hidden = false, marked = false;
+    const t = [], cpu = [], small = [], small2 = [], full = [], markCpu = [], markSmall = [], markIv = [];
+    function loop(ts) {
+      if (signal.aborted) { resolve(null); return; }
+      if (document.hidden) hidden = true;
+      if (marked && t.length) markIv.push(ts - t[t.length - 1]);
+      const c0 = now();
+      let res;
+      try { res = frameFn(ts) || {}; } catch (e) { resolve({ error: e }); return; }
+      const c1 = now();
+      if (start === null) start = c0;
+      marked = false;
+      if (collect) {
+        t.push(ts); cpu.push(c1 - c0);
+        if (res.small != null) small.push(res.small);
+        if (res.small2 != null) small2.push(res.small2);
+        if (res.full != null) full.push(res.full);
+        if (res.mark) {
+          marked = true;
+          markCpu.push(c1 - c0);
+          if (res.small != null) markSmall.push(res.small);
+        }
+      }
+      if (c1 - start >= ms) resolve({ t, cpu, small, small2, full, markCpu, markSmall, markIv, hidden });
+      else requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  });
+}
+function summarize(m) {
+  const iv = [];
+  for (let i = 1; i < m.t.length; i++) iv.push(m.t[i] - m.t[i - 1]);
+  const span = m.t.length > 1 ? m.t[m.t.length - 1] - m.t[0] : 0;
+  const long = iv.filter((d) => d > state.vsyncMs * 1.5).length;
+  const out = {
+    frames: m.t.length,
+    fps: round2(span ? (m.t.length - 1) / (span / 1000) : null),
+    frameP50: round2(median(iv)), frameP95: round2(pct(iv, 95)),
+    longPct: round2(iv.length ? (long / iv.length) * 100 : null),
+    cpuP50: round2(median(m.cpu)), cpuP95: round2(pct(m.cpu, 95)),
+    smallP50: round2(median(m.small)), smallP95: round2(pct(m.small, 95)),
+    fullP50: round2(median(m.full)), fullP95: round2(pct(m.full, 95)),
+    hidden: m.hidden,
+  };
+  if (m.small2.length) { out.small2P50 = round2(median(m.small2)); out.small2P95 = round2(pct(m.small2, 95)); }
+  if (m.markCpu.length) {
+    out.marks = m.markCpu.length;
+    out.markCpuP50 = round2(median(m.markCpu)); out.markCpuMax = round2(maxOf(m.markCpu));
+    out.markSmallP50 = round2(median(m.markSmall)); out.markSmallMax = round2(maxOf(m.markSmall));
+    out.markIvP50 = round2(median(m.markIv)); out.markIvMax = round2(maxOf(m.markIv));
+  }
+  return out;
+}
+async function phase(frameFn, ms, signal, warmMs = 0) {
+  if (warmMs) {
+    const w = await measure(frameFn, warmMs, signal, false);
+    if (!w) throw ABORT;
+    if (w.error) throw w.error;
+  }
+  const m = await measure(frameFn, ms, signal, true);
+  if (!m) throw ABORT;
+  if (m.error) throw m.error;
+  return summarize(m);
+}
+// One frame on its own; never throws.
+function oneFrame(frameFn) {
+  return new Promise((resolve) => {
+    requestAnimationFrame((ts) => {
+      const c0 = now();
+      try {
+        const res = frameFn(ts) || {};
+        resolve({ ...res, cpu: now() - c0, error: null });
+      } catch (e) { resolve({ cpu: now() - c0, error: msg(e) }); }
+    });
+  });
+}
+const tolerant = (frameFn) => (ts) => { try { return frameFn(ts); } catch { return {}; } };
+const rowBase = (scenario, backend, size) => ({ scenario, backend, sizeId: size.id, size: size.label, error: null });
+function copyVerdict(p) {
+  const worst = Math.max(num(p.smallP95) ?? 0, num(p.small2P95) ?? 0, num(p.fullP95) ?? 0);
+  const cpu = num(p.cpuP50) ?? 0;
+  if (cpu > 5 || worst > 5) return ['bad', 'Die Kopie blockiert den Main-Thread.'];
+  if (cpu > 3 || worst > COPY_SUSPECT_MS) return ['warn', 'Die Kopie ist auffällig, möglicherweise synchrones Zurücklesen.'];
+  return ['good', 'Die Kopie bleibt billig.'];
+}
+
+// ---------- scenario M: the host canvas moves between containers ----------
+async function scenarioM(cfg, signal, emit) {
+  const base = rowBase('M', 'webgl', cfg.size);
+  const built = buildScene(LOADS[cfg.load]);
+  let rig = null;
+  try {
+    rig = await glRig(cfg.size, built);
+    const A = $('slot-a'), B = $('slot-b');
+    clearStage();
+    A.append(rig.host);
+    mountStage(cfg.size, rig.preview, `M · Host in Slot 1 · ${cfg.size.label} · WebGL`);
+
+    const before = await phase(rig.frameHost, cfg.durationMs, signal, WARMUP_MS);
+    emit({ ...base, step: 'Vorher: Host in Slot 1', ...before, ...rig.check() });
+
+    /** What makes a copy expensive: the CSS scaling, a second copy, or copying the main view. */
+    const variant = async (step, frameFn, describe) => {
+      const p = await phase(frameFn, cfg.durationMs, signal, 500);
+      const [verdict, text] = copyVerdict(p);
+      emit({ ...base, step, ...p, ...rig.check(), verdict, finding: [describe(p), text].filter(Boolean).join(' ') });
+    };
+    const ratio = window.devicePixelRatio || 1;
+    rig.host.style.cssText = `inset:auto;left:0;top:0;width:${cfg.size.w * cfg.size.dpr / ratio}px;height:${cfg.size.h * cfg.size.dpr / ratio}px`;
+    setCaption(`M · Host unskaliert · ${cfg.size.label} · WebGL`);
+    await variant('Host unskaliert, ein Kamerabild', rig.frameHost, () => 'Ein Canvas-Pixel ist ein Gerätepixel, das Bild ist deshalb beschnitten.');
+    rig.host.removeAttribute('style');
+    setCaption(`M · zwei Kamerabilder · ${cfg.size.label} · WebGL`);
+    await variant('Zwei Kamerabilder kopiert', rig.frameTwo, (p) => `Zweite Kopie p50 ${ms1(p.small2P50)}, p95 ${ms1(p.small2P95)}.`);
+    await variant('Zwei Kamerabilder, erst beide gerendert', rig.frameBatch, (p) => `Kein Render zwischen den Kopien. Zweite Kopie p50 ${ms1(p.small2P50)}, p95 ${ms1(p.small2P95)}.`);
+    rig.setOverhang(true);
+    setCaption(`M · Host ragt über den Slot hinaus · ${cfg.size.label} · WebGL`);
+    {
+      const p = await phase(rig.frameOverhang, cfg.durationMs, signal, 500);
+      const d = rig.checkOverhang();
+      const [v, text] = copyVerdict(p);
+      const equal = d.diffSmall === 0 && d.diffSmall2 === 0;
+      emit({
+        ...base, step: 'Host ragt hinaus, Kamerabilder im Überstand', ...p, ...d, verdict: equal ? v : 'bad',
+        finding: [
+          `Puffer ${PREVIEW.w} px breiter als die Hauptansicht, der Slot schneidet den Überstand ab.`,
+          `Zweite Kopie p50 ${ms1(p.small2P50)}, p95 ${ms1(p.small2P95)}.`,
+          equal ? 'Beide Kopien pixelgleich.' : `Kopien weichen ab (${d.diffSmall ?? '–'} / ${d.diffSmall2 ?? '–'}).`,
+          text,
+        ].join(' '),
+      });
+    }
+    rig.setOverhang(false);
+    rig.makeShown();
+    setCaption(`M · Hauptansicht mitkopiert · ${cfg.size.label} · WebGL`);
+    await variant('Hauptansicht zusätzlich kopiert', rig.frameAll, () => 'Host bleibt sichtbar in Slot 1, das Ziel der großen Kopie hängt nicht im DOM.');
+    setCaption(`M · Host in Slot 1 · ${cfg.size.label} · WebGL`);
+
+    const mem0 = memOf(rig.r);
+    const t0 = now();
+    B.append(rig.host);
+    const opMs = now() - t0;
+    setCaption(`M · Host in Slot 2 · ${cfg.size.label} · WebGL`);
+    const first = await oneFrame(rig.frameHost);
+    const lost = rig.lost();
+    const diff = rig.check();
+    const mem1 = memOf(rig.r);
+    const same = memSame(mem0, mem1);
+    const verdict = (lost || first.error || (num(diff.diffSmall) ?? 1) > 0) ? 'bad'
+      : (!same || (first.small ?? 0) > COPY_SUSPECT_MS) ? 'warn' : 'good';
+    emit({
+      ...base, step: 'Umzug in Slot 2', ...diff, verdict,
+      facts: { opMs: round2(opMs), firstCpu: round2(first.cpu), firstSmall: round2(first.small), lost, lostEvents: rig.events.lost, memBefore: mem0, memAfter: mem1 },
+      finding: [
+        lost ? 'Kontext verloren.' : 'Kontext lebt.',
+        rig.events.lost ? `${rig.events.lost} webglcontextlost-Ereignisse.` : 'Kein webglcontextlost-Ereignis.',
+        `DOM-Operation ${ms1(opMs)}.`,
+        first.error ? `Erster Frame danach schlägt fehl: ${first.error}` : `Erster Frame danach ${ms1(first.cpu)} CPU, Kopie ${ms1(first.small)}.`,
+        same ? `Speicher unverändert (${memText(mem1)}).` : `Speicher verändert: ${memText(mem0)} → ${memText(mem1)}.`,
+      ].join(' '),
+    });
+
+    const after = await phase(rig.frameHost, cfg.durationMs, signal, 0);
+    emit({ ...base, step: 'Nachher: Host in Slot 2', ...after, ...rig.check() });
+
+    let last = -Infinity, where = B;
+    const hop = (ts) => {
+      let mark = false;
+      if (ts - last >= MOVE_EVERY_MS) {
+        where = where === A ? B : A;
+        where.append(rig.host);
+        last = ts;
+        mark = true;
+      }
+      const res = rig.frameHost(ts);
+      res.mark = mark;
+      return res;
+    };
+    const hops = await phase(hop, MOVES_MS, signal, 0);
+    const lostAfter = rig.lost();
+    const diffAfter = rig.check();
+    const hopVerdict = (lostAfter || (num(diffAfter.diffSmall) ?? 1) > 0) ? 'bad'
+      : ((hops.markSmallMax ?? 0) > COPY_SUSPECT_MS || (hops.markCpuP50 ?? 0) > (before.cpuP50 ?? 0) * 2 + 1) ? 'warn' : 'good';
+    emit({
+      ...base, step: `${hops.marks ?? 0} Umzüge im Betrieb`, ...hops, ...diffAfter, verdict: hopVerdict,
+      finding: [
+        lostAfter ? 'Kontext verloren.' : 'Kontext lebt.',
+        `Frame direkt nach einem Umzug: CPU p50 ${ms1(hops.markCpuP50)}, max ${ms1(hops.markCpuMax)};`,
+        `Kopie p50 ${ms1(hops.markSmallP50)}, max ${ms1(hops.markSmallMax)};`,
+        `Abstand zum nächsten Frame p50 ${ms1(hops.markIvP50)}, max ${ms1(hops.markIvMax)}.`,
+      ].join(' '),
+    });
+  } finally {
+    if (rig) rig.dispose();
+    built.dispose();
+  }
+}
+
+// ---------- scenario H: the host is in the document, but not to be seen ----------
+function placeHidden(mode, host) {
+  const bay = $('bay');
+  host.removeAttribute('style');
+  if (mode === 'detached') return;
+  if (mode === 'covered') { $('slot-a').prepend(host); return; } // the view's 2D canvas lies on top
+  if (mode === 'clip') { bay.append(h('div', { class: 'clip' }, host)); return; }
+  if (mode === 'opacity') host.style.opacity = '0';
+  if (mode === 'visibility') host.style.visibility = 'hidden';
+  if (mode === 'display') host.style.display = 'none';
+  if (mode === 'offscreen') host.style.cssText = 'position:fixed;left:-300vw;top:0';
+  bay.append(host);
+}
+async function scenarioH(cfg, signal, emit) {
+  const base = rowBase('H', 'webgl', cfg.size);
+  const built = buildScene(LOADS[cfg.load]);
+  let rig = null;
+  try {
+    rig = await glRig(cfg.size, built);
+    clearStage();
+    $('bay-box').hidden = false;
+    $('slot-a').append(rig.makeShown());
+    placeHidden(cfg.mode.id, rig.host);
+    mountStage(cfg.size, rig.preview, `H · ${cfg.mode.label} · ${cfg.size.label} · WebGL`);
+    const p = await phase(rig.frameAll, cfg.durationMs, signal, WARMUP_MS);
+    const [verdict, text] = copyVerdict(p);
+    emit({ ...base, step: cfg.mode.label, mode: cfg.mode.id, ...p, ...rig.check(), verdict, finding: rig.lost() ? 'Kontext verloren.' : text });
+  } finally {
+    if (rig) rig.dispose();
+    built.dispose();
+  }
+}
+
+// ---------- scenario S: one shadow map, views with different layer masks ----------
+/**
+ * Ground on layer 0, box A on layer 1, box B on layer 2.
+ * One view sees everything, the other does not see B.
+ */
+function buildShadowProbe(aspect) {
+  const T = state.T;
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xdde4e7);
+  scene.add(new T.HemisphereLight(0xffffff, 0x7f8f99, 0.6));
+  const sun = new T.DirectionalLight(0xffffff, 3);
+  sun.position.set(0, 10, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 20 });
+  scene.add(sun);
+  const owned = [];
+  const groundGeo = new T.PlaneGeometry(20, 20);
+  const groundMat = new T.MeshStandardMaterial({ color: 0xc4ced3, roughness: 0.92 });
+  const ground = new T.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const boxGeo = new T.BoxGeometry(1.2, 1.2, 1.2);
+  owned.push(groundGeo, groundMat, boxGeo);
+  const box = (x, layer, color) => {
+    const mat = new T.MeshStandardMaterial({ color, roughness: 0.5 });
+    const mesh = new T.Mesh(boxGeo, mat);
+    mesh.position.set(x, 1.5, 0);
+    mesh.castShadow = true;
+    mesh.layers.set(layer);
+    scene.add(mesh);
+    owned.push(mat);
+  };
+  box(-2, 1, 0x2f8f7f);
+  box(2, 2, 0xb5652a);
+  const cam = (mask) => {
+    const c = new T.PerspectiveCamera(40, aspect, 0.1, 100);
+    c.position.set(0, 3, 9);
+    c.lookAt(0, 0.5, 0);
+    c.layers.mask = mask;
+    c.updateMatrixWorld();
+    return c;
+  };
+  const spots = { a: new T.Vector3(-2, 0, -0.2), b: new T.Vector3(2, 0, -0.2), lit: new T.Vector3(0, 0, -0.2) };
+  return { scene, sun, camAll: cam(0b111), camNoB: cam(0b011), spots, dispose() { for (const o of owned) o.dispose(); } };
+}
+const maskText = (m) => '0b' + (m >>> 0).toString(2).padStart(3, '0');
+async function scenarioS(cfg, signal, emit) {
+  const { size, backend } = cfg;
+  const base = rowBase('S', backend, size);
+  const W = size.w, H = size.h, HW = Math.floor(W / 2);
+  const canvas = document.createElement('canvas');
+  let r = null, probe = null, built = null;
+  try {
+    clearStage();
+    $('slot-a').append(canvas);
+    mountStage(size, null, `S · Schatten und Layer-Masken · ${BACKEND_NAMES[backend]}`);
+    r = await makeRenderer(canvas, backend, size);
+
+    // ----- part 1: what each view shows -----
+    probe = buildShadowProbe(HW / H);
+    const { scene, sun, camAll, camNoB, spots } = probe;
+    const used = [];
+    scene.onBeforeRender = (_r, _s, camera) => { if (camera === sun.shadow.camera) used.push(camera.layers.mask); };
+    const half = (i, camera) => {
+      r.setScissorTest(true);
+      r.setViewport(i * HW, 0, HW, H);
+      r.setScissor(i * HW, 0, HW, H);
+      r.render(scene, camera);
+    };
+    const pw = 640, ph = Math.round((640 * H) / W);
+    const sample = document.createElement('canvas');
+    sample.width = pw; sample.height = ph;
+    const sctx = sample.getContext('2d', { willReadFrequently: true });
+    const lum = (i, camera, point) => {
+      const n = point.clone().project(camera);
+      const x = Math.round((i * 0.5 + (n.x * 0.5 + 0.5) * 0.5) * pw), y = Math.round((1 - (n.y * 0.5 + 0.5)) * ph);
+      const d = sctx.getImageData(x - 2, y - 2, 5, 5).data;
+      let sum = 0;
+      for (let k = 0; k < d.length; k += 4) sum += d[k] + d[k + 1] + d[k + 2];
+      return sum / (d.length / 4) / 3;
+    };
+    /** `order` lists the views in render order; view 0 sees everything, view 1 does not see B. */
+    const look = async ({ once, shadowMask, order }) => {
+      sun.shadow.autoUpdate = !once;
+      sun.shadow.camera.layers.mask = shadowMask ?? 1;
+      const cams = [camAll, camNoB];
+      const frame = () => {
+        used.length = 0;
+        if (once) sun.shadow.needsUpdate = true;
+        for (const i of order) half(i, cams[i]);
+      };
+      for (let k = 0; k < 3; k++) { const f = await oneFrame(frame); if (f.error) throw new Error(f.error); }
+      const out = await oneFrame(() => {
+        frame();
+        sctx.drawImage(canvas, 0, 0, pw, ph);
+        const seen = (i, spot) => lum(i, cams[i], spot) < lum(i, cams[i], spots.lit) * 0.85;
+        return { a0: seen(0, spots.a), b0: seen(0, spots.b), a1: seen(1, spots.a), b1: seen(1, spots.b), renders: used.length, masks: used.slice() };
+      });
+      if (out.error) throw new Error(out.error);
+      return out;
+    };
+    const names = (a, b) => (a && b ? 'A und B' : a ? 'nur A' : b ? 'nur B' : 'keinen');
+    const report = (step, res) => {
+      const ghost = res.b1, missing = !res.a0 || !res.b0 || !res.a1;
+      const verdict = missing ? 'bad' : ghost ? 'warn' : 'good';
+      emit({
+        ...base, step, verdict, facts: res,
+        finding: [
+          `${res.renders} Schatten-Render pro Frame, Maske ${res.masks.map(maskText).join(', ') || '–'}.`,
+          `View „alles“ zeigt Schatten von: ${names(res.a0, res.b0)}.`,
+          `View „ohne B“ zeigt Schatten von: ${names(res.a1, res.b1)}.`,
+          missing ? 'Einer View fehlt der Schatten eines Objekts, das sie zeigt.' : ghost ? 'Die View ohne B zeigt trotzdem den Schatten von B.' : 'Jede View zeigt genau die Schatten ihrer Objekte.',
+        ].join(' '),
+      });
+    };
+    report('Standard: Schatten je Kamera', await look({ once: false, order: [0, 1] }));
+    report('Einmal pro Frame, „alles“ rendert zuerst', await look({ once: true, order: [0, 1] }));
+    report('Einmal pro Frame, „ohne B“ rendert zuerst', await look({ once: true, order: [1, 0] }));
+    report('Einmal pro Frame, eigene Schatten-Maske A + B', await look({ once: true, shadowMask: 0b110, order: [1, 0] }));
+    report('Einmal pro Frame, eigene Schatten-Maske nur A', await look({ once: true, shadowMask: 0b010, order: [0, 1] }));
+    report('Je Kamera, eigene Schatten-Maske A + B', await look({ once: false, shadowMask: 0b110, order: [0, 1] }));
+    probe.dispose(); probe = null;
+
+    // ----- part 2: what the second shadow render costs -----
+    built = buildScene(LOADS[cfg.load]);
+    let loadSun = null;
+    built.scene.traverse((o) => { if (o.isDirectionalLight) loadSun = o; });
+    const { mainCam, prevCam, animate } = makeCams(size);
+    let shadows = 0;
+    built.scene.onBeforeRender = (_r, _s, camera) => { if (camera === loadSun.shadow.camera) shadows++; };
+    const main = () => { r.setScissorTest(false); r.setViewport(0, 0, W, H); r.render(built.scene, mainCam); };
+    const corner = () => {
+      r.setScissorTest(true);
+      r.setViewport(0, 0, PREVIEW.w, PREVIEW.h);
+      r.setScissor(0, 0, PREVIEW.w, PREVIEW.h);
+      r.render(built.scene, prevCam);
+    };
+    const cost = async (step, once, two) => {
+      loadSun.shadow.autoUpdate = !once;
+      setCaption(`S · ${step} · ${size.label} · ${BACKEND_NAMES[backend]}`);
+      const fn = (ts) => {
+        animate(ts);
+        if (once) loadSun.shadow.needsUpdate = true;
+        if (two) corner();
+        main();
+        return {};
+      };
+      const w = await measure(fn, 800, signal, false);
+      if (!w) throw ABORT;
+      if (w.error) throw w.error;
+      shadows = 0;
+      const p = await phase(fn, cfg.durationMs, signal, 0);
+      const per = round2(shadows / Math.max(1, p.frames));
+      emit({ ...base, step, ...p, facts: { shadowsPerFrame: per }, finding: `${String(per).replace('.', ',')} Schatten-Render pro Frame.` });
+      return p;
+    };
+    await cost('Kosten: eine View', false, false);
+    const each = await cost('Kosten: zwei Views, Schatten je Kamera', false, true);
+    const shared = await cost('Kosten: zwei Views, Schatten einmal pro Frame', true, true);
+    const gain = (num(each.frameP50) ?? 0) - (num(shared.frameP50) ?? 0);
+    emit({
+      ...base, step: 'Ersparnis durch die geteilte Schattenkarte', verdict: gain > 0.5 ? 'good' : undefined,
+      facts: { frameEach: each.frameP50, frameShared: shared.frameP50, fpsEach: each.fps, fpsShared: shared.fps },
+      finding: `Frame p50 ${ms1(each.frameP50)} → ${ms1(shared.frameP50)}, Bilder/s ${fmt(each.fps)} → ${fmt(shared.fps)}. Bei festem Bildtakt zeigt sich die Ersparnis nur, wenn die Szene den Takt nicht hält.`,
+    });
+  } finally {
+    if (probe) probe.dispose();
+    if (built) built.dispose();
+    if (r) { try { r.dispose(); } catch { /* nothing to free */ } }
+  }
+}
+
+// ---------- scenario Z under WebGL: the canvas with the context is removed from outside ----------
+async function scenarioZgl(cfg, signal, emit) {
+  const base = rowBase('Z', 'webgl', cfg.size);
+  const short = Math.min(cfg.durationMs, 3000);
+  const built = buildScene(LOADS[cfg.load], BALLAST);
+  let rig = null, r2 = null;
+  try {
+    rig = await glRig(cfg.size, built);
+    const A = $('slot-a'), B = $('slot-b');
+    clearStage();
+    A.append(rig.host);
+    mountStage(cfg.size, rig.preview, `Z · Host in Slot 1 · ${cfg.size.label} · WebGL`);
+    const before = await phase(rig.frameHost, short, signal, WARMUP_MS);
+    emit({ ...base, step: 'Ausgangslage: Host in Slot 1', ...before, ...rig.check(), finding: `Speicher: ${memText(memOf(rig.r))}.` });
+
+    // 1. somebody empties the container, DIVE is not asked
+    const mem0 = memOf(rig.r);
+    A.replaceChildren();
+    setCaption(`Z · Host aus dem DOM entfernt · ${cfg.size.label} · WebGL`);
+    const firstGone = await oneFrame(rig.frameHost);
+    const gone = await phase(tolerant(rig.frameHost), short, signal, 0);
+    const goneDiff = rig.check();
+    const goneLost = rig.lost();
+    const [copyKind, copyText] = copyVerdict(gone);
+    emit({
+      ...base, step: 'Canvas aus dem DOM entfernt', ...gone, ...goneDiff,
+      verdict: (goneLost || firstGone.error) ? 'bad' : copyKind,
+      facts: { connected: rig.host.isConnected, lost: goneLost, lostEvents: rig.events.lost, memSame: memSame(mem0, memOf(rig.r)) },
+      finding: [
+        goneLost ? 'Kontext verloren.' : 'Kontext lebt weiter.',
+        rig.events.lost ? `${rig.events.lost} webglcontextlost-Ereignisse.` : 'Kein webglcontextlost-Ereignis.',
+        firstGone.error ? `Rendern schlägt fehl: ${firstGone.error}` : 'Der Renderer zeichnet weiter in das unsichtbare Canvas.',
+        (num(goneDiff.diffSmall) === 0) ? 'Die Kopie in die zweite View bleibt pixelgleich.' : 'Die Kopie in die zweite View weicht ab.',
+        copyText,
+      ].join(' '),
+    });
+
+    // 2. the same canvas goes into another container
+    B.append(rig.host);
+    setCaption(`Z · Host wieder eingehängt, Slot 2 · ${cfg.size.label} · WebGL`);
+    const back = await phase(tolerant(rig.frameHost), short, signal, 0);
+    const backDiff = rig.check();
+    const backPicture = (await oneFrame((ts) => ({ ...rig.frameHost(ts), ok: hasPicture(rig.host) }))).ok === true;
+    emit({
+      ...base, step: 'Wieder eingehängt, in Slot 2', ...back, ...backDiff,
+      verdict: (rig.lost() || !backPicture) ? 'bad' : copyVerdict(back)[0],
+      finding: [
+        rig.lost() ? 'Kontext verloren.' : 'Kontext lebt.',
+        backPicture ? 'Das Canvas zeigt wieder ein Bild.' : 'Das Canvas bleibt leer.',
+        memSame(mem0, memOf(rig.r)) ? 'Speicher unverändert.' : `Speicher verändert: ${memText(mem0)} → ${memText(memOf(rig.r))}.`,
+      ].join(' '),
+    });
+
+    // 3. the context is really lost
+    const ext = rig.gl.getExtension('WEBGL_lose_context');
+    if (!ext) {
+      emit({ ...base, step: 'Kontext verloren (simuliert)', verdict: 'warn', finding: 'WEBGL_lose_context fehlt, der Verlust lässt sich hier nicht simulieren.' });
+    } else {
+      const lostEvent = once(rig.host, 'webglcontextlost', 1500);
+      ext.loseContext();
+      const gotLost = await lostEvent;
+      const whileLost = await oneFrame(rig.frameHost);
+      const restoredEvent = once(rig.host, 'webglcontextrestored', 3000);
+      let restoreError = null;
+      try { ext.restoreContext(); } catch (e) { restoreError = msg(e); }
+      const gotRestored = await restoredEvent;
+      const settle = await measure(tolerant(rig.frameHost), 1500, signal, false);
+      if (!settle) throw ABORT;
+      const after = await oneFrame((ts) => ({ ...rig.frameHost(ts), ok: hasPicture(rig.host) }));
+      const recovered = gotRestored && !rig.lost() && after.ok === true && !after.error;
+      emit({
+        ...base, step: 'Kontext verloren (simuliert)', verdict: recovered ? 'good' : 'bad',
+        facts: { gotLost, gotRestored, recovered, whileLostError: whileLost.error, afterError: after.error },
+        finding: [
+          gotLost ? 'webglcontextlost kam an.' : 'webglcontextlost kam nicht an.',
+          whileLost.error ? `Rendern währenddessen wirft: ${whileLost.error}` : 'Rendern währenddessen wirft nicht.',
+          restoreError ? `restoreContext wirft: ${restoreError}` : gotRestored ? 'webglcontextrestored kam an.' : 'webglcontextrestored kam nicht an.',
+          recovered ? 'three zeichnet danach von selbst wieder ein Bild.' : `three zeichnet danach kein Bild${after.error ? `: ${after.error}` : '.'}`,
+        ].join(' '),
+      });
+    }
+
+    // 4. what a real context move costs: a new renderer on a new canvas, same scene
+    const cams = { mainCam: rig.mainCam };
+    const t0 = now();
+    rig.dispose();
+    rig = null;
+    const fresh = document.createElement('canvas');
+    A.replaceChildren(fresh);
+    B.replaceChildren();
+    setCaption(`Z · Neuaufbau auf neuem Canvas · ${cfg.size.label} · WebGL`);
+    r2 = await makeRenderer(fresh, 'webgl', cfg.size);
+    const tInit = now();
+    r2.render(built.scene, cams.mainCam);
+    const gl2 = r2.backend.gl;
+    gl2.finish();
+    gl2.readPixels(0, 0, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, new Uint8Array(4)); // waits for the GPU
+    const total = now() - t0;
+    const picture = hasPicture(fresh);
+    emit({
+      ...base, step: 'Neuaufbau auf neuem Canvas', verdict: picture ? null : 'bad',
+      facts: { rebuildMs: round2(total), initMs: round2(tInit - t0), firstFrameMs: round2(now() - tInit), mem: memOf(r2) },
+      finding: [
+        `${ms1(total)} vom Verwerfen des alten Renderers bis zum ersten fertigen Bild,`,
+        `davon ${ms1(tInit - t0)} für den Renderer und ${ms1(total - (tInit - t0))} für Shader und Uploads.`,
+        `Hochgeladen: ${memText(memOf(r2))}.`,
+        picture ? '' : 'Das neue Canvas bleibt leer.',
+      ].join(' ').trim(),
+    });
+  } finally {
+    if (rig) rig.dispose();
+    if (r2) { try { r2.dispose(); } catch { /* already gone */ } }
+    built.dispose();
+  }
+}
+
+// ---------- scenario Z under WebGPU: two canvas targets, none of them the renderer's own ----------
+async function scenarioZgpu(cfg, signal, emit) {
+  const T = state.T;
+  const base = rowBase('Z', 'webgpu', cfg.size);
+  const short = Math.min(cfg.durationMs, 3000);
+  const { size } = cfg;
+  const built = buildScene(LOADS[cfg.load], BALLAST);
+  let r = null;
+  const targets = [];
+  try {
+    const own = document.createElement('canvas'); // the renderer's default canvas, never attached, never drawn to
+    r = await makeRenderer(own, 'webgpu', { w: 1, h: 1, dpr: 1 });
+    const def = r.getCanvasTarget();
+    const { mainCam, prevCam, animate } = makeCams(size);
+    const makeTarget = (canvas, w, hh) => {
+      const t = new T.CanvasTarget(canvas);
+      t.setPixelRatio(size.dpr);
+      t.setSize(w, hh, false);
+      targets.push(t);
+      return t;
+    };
+    const mainCanvas = document.createElement('canvas');
+    const prevCanvas = document.createElement('canvas');
+    const A = $('slot-a'), B = $('slot-b');
+    clearStage();
+    A.append(mainCanvas);
+    mountStage(size, prevCanvas, `Z · zwei CanvasTargets · ${size.label} · WebGPU`);
+    let mainTarget = makeTarget(mainCanvas, size.w, size.h);
+    const prevTarget = makeTarget(prevCanvas, PREVIEW.w, PREVIEW.h);
+    const frameBoth = (ts) => {
+      animate(ts);
+      r.setCanvasTarget(prevTarget);
+      r.render(built.scene, prevCam);
+      r.setCanvasTarget(mainTarget);
+      r.render(built.scene, mainCam);
+      return {};
+    };
+    const framePrev = (ts) => {
+      animate(ts);
+      r.setCanvasTarget(prevTarget);
+      r.render(built.scene, prevCam);
+      return {};
+    };
+    const deviceLost = async () => {
+      const device = r.backend.device;
+      if (!device || !device.lost) return null;
+      return Promise.race([device.lost.then(() => true), sleep(0).then(() => false)]);
+    };
+
+    const before = await phase(frameBoth, short, signal, WARMUP_MS);
+    const both = await oneFrame((ts) => { frameBoth(ts); return { a: hasPicture(mainCanvas), b: hasPicture(prevCanvas) }; });
+    const mem0 = memOf(r);
+    emit({
+      ...base, step: 'Ausgangslage: zwei CanvasTargets', ...before,
+      verdict: (both.a && both.b) ? 'good' : 'bad',
+      finding: [
+        both.a ? 'Hauptansicht zeigt ein Bild.' : 'Hauptansicht bleibt leer.',
+        both.b ? 'Kamerabild zeigt ein Bild.' : 'Kamerabild bleibt leer.',
+        `Speicher: ${memText(mem0)}.`,
+      ].join(' '),
+    });
+
+    // 1. the main view's canvas is removed from outside
+    A.replaceChildren();
+    setCaption(`Z · Haupt-Canvas aus dem DOM entfernt · ${size.label} · WebGPU`);
+    const firstGone = await oneFrame(frameBoth);
+    const gone = await phase(tolerant(frameBoth), short, signal, 0);
+    const lostGone = await deviceLost();
+    const prevOk = (await oneFrame((ts) => { frameBoth(ts); return { ok: hasPicture(prevCanvas) }; })).ok === true;
+    emit({
+      ...base, step: 'Haupt-Canvas aus dem DOM entfernt', ...gone,
+      verdict: (firstGone.error || lostGone || !prevOk) ? 'bad' : 'good',
+      finding: [
+        lostGone ? 'Device verloren.' : 'Device lebt.',
+        firstGone.error ? `Rendern schlägt fehl: ${firstGone.error}` : 'Der Renderer zeichnet weiter in das unsichtbare Canvas.',
+        prevOk ? 'Das Kamerabild läuft weiter.' : 'Das Kamerabild bleibt leer.',
+      ].join(' '),
+    });
+
+    // 2. the same canvas goes into another container
+    B.append(mainCanvas);
+    setCaption(`Z · Haupt-Canvas wieder eingehängt, Slot 2 · ${size.label} · WebGPU`);
+    const back = await phase(tolerant(frameBoth), short, signal, 0);
+    const backOk = (await oneFrame((ts) => { frameBoth(ts); return { ok: hasPicture(mainCanvas) }; })).ok === true;
+    emit({
+      ...base, step: 'Wieder eingehängt, in Slot 2', ...back, verdict: backOk ? 'good' : 'bad',
+      finding: backOk ? 'Das Canvas zeigt wieder ein Bild.' : 'Das Canvas bleibt leer.',
+    });
+
+    // 3. the first view goes for good, the second keeps running
+    r.setCanvasTarget(prevTarget);
+    let disposeError = null;
+    try { mainTarget.dispose(); } catch (e) { disposeError = msg(e); }
+    targets.splice(targets.indexOf(mainTarget), 1);
+    mainCanvas.remove();
+    setCaption(`Z · erste View entfernt, nur das Kamerabild läuft · ${size.label} · WebGPU`);
+    const alone = await phase(tolerant(framePrev), short, signal, 0);
+    const aloneOk = (await oneFrame((ts) => { framePrev(ts); return { ok: hasPicture(prevCanvas) }; })).ok === true;
+    const mem1 = memOf(r);
+    const lostAlone = await deviceLost();
+    emit({
+      ...base, step: 'Erste View entfernt, zweite läuft weiter', ...alone,
+      verdict: (disposeError || lostAlone || !aloneOk) ? 'bad' : 'good',
+      finding: [
+        disposeError ? `CanvasTarget.dispose wirft: ${disposeError}` : 'CanvasTarget verworfen.',
+        lostAlone ? 'Device verloren.' : 'Device lebt.',
+        aloneOk ? 'Das Kamerabild läuft weiter.' : 'Das Kamerabild bleibt leer.',
+        `Speicher: ${memText(mem0)} → ${memText(mem1)}.`,
+      ].join(' '),
+    });
+
+    // 4. a new view on a new canvas
+    const fresh = document.createElement('canvas');
+    A.replaceChildren(fresh);
+    setCaption(`Z · neue View auf neuem Canvas · ${size.label} · WebGPU`);
+    const t0 = now();
+    mainTarget = makeTarget(fresh, size.w, size.h);
+    r.setCanvasTarget(mainTarget);
+    r.render(built.scene, mainCam);
+    let waited = true;
+    try { await r.backend.device.queue.onSubmittedWorkDone(); } catch { waited = false; }
+    const total = now() - t0;
+    const freshOk = (await oneFrame((ts) => { frameBoth(ts); return { ok: hasPicture(fresh) }; })).ok === true;
+    emit({
+      ...base, step: 'Neue View auf neuem Canvas', verdict: freshOk ? 'good' : 'bad',
+      facts: { newViewMs: round2(total), waited, mem: memOf(r) },
+      finding: [
+        `${ms1(total)} bis zum ersten fertigen Bild${waited ? '' : ' (ohne Warten auf die GPU)'}.`,
+        freshOk ? 'Die neue View zeigt ein Bild.' : 'Die neue View bleibt leer.',
+        memSame(mem0, memOf(r)) ? 'Speicher wie in der Ausgangslage, nichts neu hochgeladen.' : `Speicher: ${memText(memOf(r))}.`,
+      ].join(' '),
+    });
+
+    // 5. did the renderer's own canvas ever get a context?
+    r.setCanvasTarget(def);
+    const untouched = own.getContext('2d') !== null; // a canvas with a WebGPU context refuses any other
+    emit({
+      ...base, step: 'Eigenes Canvas des Renderers', verdict: untouched ? 'good' : 'warn',
+      finding: untouched
+        ? 'Das Standard-Canvas hat nie einen WebGPU-Kontext bekommen. Der Renderer braucht kein eigenes sichtbares Canvas.'
+        : 'Das Standard-Canvas hat einen WebGPU-Kontext bekommen, obwohl nie hineingezeichnet wurde.',
+    });
+  } finally {
+    if (r) {
+      for (const t of targets) { try { t.dispose(); } catch { /* renderer may already be gone */ } }
+      try { r.dispose(); } catch { /* device may already be gone */ }
+    }
+    built.dispose();
+  }
+}
+
+// ---------- setup form ----------
+function checked(name) { return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value); }
+function buildJobs() {
+  const scenarios = checked('scenario');
+  const sizes = SIZES.filter((s) => checked('size').includes(s.id));
+  const modes = HIDE_MODES.filter((m) => checked('mode').includes(m.id));
+  const backends = ['webgl', 'webgpu'].filter((b) => checked('backend').includes(b));
+  const load = $('load').value;
+  const durationMs = Number($('duration').value) * 1000;
+  const d = durationMs / 1000, short = Math.min(d, 3);
+  const jobs = [];
+  if (!sizes.length) return jobs;
+  if (scenarios.includes('M')) for (const size of sizes) {
+    jobs.push({ scenario: 'M', backend: 'webgl', size, label: `M · ${size.label}`, secs: 7 + d * 7 + MOVES_MS / 1000,
+      run: (signal, emit) => scenarioM({ size, load, durationMs }, signal, emit) });
+  }
+  if (scenarios.includes('H')) for (const size of sizes) for (const mode of modes) {
+    jobs.push({ scenario: 'H', backend: 'webgl', size, label: `H · ${mode.label} · ${size.label}`, secs: 3 + d,
+      run: (signal, emit) => scenarioH({ size, load, durationMs, mode }, signal, emit) });
+  }
+  if (scenarios.includes('S')) {
+    const size = sizes[0];
+    for (const backend of backends) {
+      jobs.push({ scenario: 'S', backend, size, label: `S · ${BACKEND_NAMES[backend]} · ${size.label}`, secs: 8 + d * 3,
+        run: (signal, emit) => scenarioS({ size, load, durationMs, backend }, signal, emit) });
+    }
+  }
+  if (scenarios.includes('Z')) {
+    const size = sizes[sizes.length - 1];
+    for (const backend of backends) {
+      jobs.push({ scenario: 'Z', backend, size, label: `Z · ${BACKEND_NAMES[backend]} · ${size.label}`, secs: 8 + short * 3 + (backend === 'webgl' ? 6 : 0),
+        run: (signal, emit) => (backend === 'webgl' ? scenarioZgl : scenarioZgpu)({ size, load, durationMs }, signal, emit) });
+    }
+  }
+  return jobs;
+}
+function updateEstimate() {
+  const jobs = buildJobs();
+  if (!jobs.length) { $('estimate').textContent = 'Nichts ausgewählt.'; return; }
+  const secs = jobs.reduce((sum, j) => sum + j.secs + PAUSE_MS / 1000, 0);
+  $('estimate').textContent = `${jobs.length} Durchgänge · etwa ${Math.max(1, Math.round(secs / 60))} min`;
+}
+function setStatus(text, kind = '') { const el = $('status'); el.textContent = text; el.className = 'status ' + kind; }
+function setRunning(on) {
+  $('start').hidden = on;
+  $('cancel').hidden = !on;
+  $('progress').hidden = !on;
+  for (const el of $('setup').querySelectorAll('input, select')) {
+    if (el.dataset.off) continue;
+    el.disabled = on;
+  }
+}
+function setProgress(i, n, job) {
+  $('bar').style.width = `${(i / n) * 100}%`;
+  $('progress-text').textContent = `${i + 1} / ${n} · ${job.label}`;
+}
+
+// ---------- tables ----------
+const COLS = 11;
+function scenarioChip(s) {
+  return h('span', { class: 'chip' }, h('span', { class: 'tag', 'data-s': s, text: s }), SCENARIO_NAMES[s] || s);
+}
+function copyCell(p50, p95) {
+  const suspect = num(p95) != null && p95 > COPY_SUSPECT_MS;
+  return h('td', { class: 'num' + (suspect ? ' suspect' : ''), title: suspect ? 'Auffällig: möglicherweise synchrones Zurücklesen' : null, text: fmtPair(p50, p95) });
+}
+function diffText(r) {
+  const a = num(r.diffSmall), b = num(r.diffFull);
+  if (a == null && b == null) return '–';
+  return `${a == null ? '–' : a} / ${b == null ? '–' : b}`;
+}
+function tableHeadRow() {
+  return h('tr', null,
+    h('th', { text: 'Szenario' }), h('th', { text: 'Schritt' }), h('th', { text: 'Backend' }), h('th', { text: 'Haupt-Canvas' }),
+    h('th', { class: 'num', text: 'Bilder/s' }), h('th', { class: 'num', text: 'Frame p50 / p95 ms' }),
+    h('th', { class: 'num', text: 'CPU je Frame p50 / p95 ms' }), h('th', { class: 'num', text: 'Kopie klein p50 / p95 ms' }), h('th', { class: 'num', text: 'Kopie voll p50 / p95 ms' }),
+    h('th', { class: 'num', text: 'Abweichung' }), h('th', { text: 'Befund' }));
+}
+// One row per step, grouped by scenario, backend and size.
+function resultRows(rows) {
+  const out = [];
+  let lastGroup = null;
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const group = [r.scenario, r.backend, r.sizeId].map(String).join('|');
+    const tr = h('tr', { class: lastGroup !== null && group !== lastGroup ? 'group-start' : null },
+      h('td', null, scenarioChip(String(r.scenario))),
+      h('td', { class: 'step', text: String(r.step ?? '') }),
+      h('td', { text: BACKEND_NAMES[r.backend] || String(r.backend) }),
+      h('td', { text: String(r.size ?? r.sizeId) }));
+    lastGroup = group;
+    if (r.error) {
+      tr.append(h('td', { colspan: COLS - 4, class: 'err', text: String(r.error) }));
+    } else {
+      const note = [r.finding ? String(r.finding) : '', r.hidden ? 'Tab war verdeckt, Werte ungültig.' : ''].filter(Boolean).join(' ');
+      const kind = ['good', 'warn', 'bad'].includes(r.verdict) ? ' ' + r.verdict : '';
+      tr.append(
+        h('td', { class: 'num', text: fmt(r.fps) }),
+        h('td', { class: 'num', text: fmtPair(r.frameP50, r.frameP95, nf1) }),
+        h('td', { class: 'num', text: fmtPair(r.cpuP50, r.cpuP95) }),
+        copyCell(r.smallP50, r.smallP95),
+        copyCell(r.fullP50, r.fullP95),
+        h('td', { class: 'num', text: diffText(r) }),
+        h('td', { class: 'finding' + kind, text: note }));
+    }
+    out.push(tr);
+  }
+  return out;
+}
+function renderSession() {
+  const body = $('session-body');
+  if (!state.session.length) {
+    body.replaceChildren(h('tr', null, h('td', { colspan: COLS, class: 'empty', text: state.running ? 'Der erste Schritt läuft …' : 'Noch keine Messung in dieser Ansicht. Wähle links aus und starte.' })));
+    return;
+  }
+  body.replaceChildren(...resultRows(state.session));
+}
+function runCard(id, d) {
+  const env = (d && typeof d.env === 'object' && d.env) || {};
+  const results = Array.isArray(d.results) ? d.results : [];
+  const when = typeof d.createdAt === 'string' ? new Date(d.createdAt) : null;
+  const scenarios = [...new Set(results.map((r) => r && r.scenario).filter((s) => SCENARIOS.includes(s)))].join(', ');
+  const meta = [
+    env.browser, env.os, env.gpu,
+    num(d.vsyncHz) ? `${nf0.format(d.vsyncHz)} Hz` : null,
+    d.load ? `Last ${d.load}` : null,
+    num(d.durationS) ? `${d.durationS} s je Schritt` : null,
+    scenarios ? `Szenarien ${scenarios}` : null,
+    when && !Number.isNaN(when.getTime()) ? when.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : null,
+  ].filter(Boolean).map(String).join(' · ');
+  const title = (typeof d.note === 'string' && d.note.trim()) ? d.note.trim() : [env.browser, env.os].filter(Boolean).join(', ') || 'Lauf';
+  const details = h('details', { open: state.openRuns.has(id) },
+    h('summary', { text: `${results.length} Schritte` }),
+    h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, tableHeadRow()), h('tbody', null, ...resultRows(results)))));
+  details.addEventListener('toggle', () => { if (details.open) state.openRuns.add(id); else state.openRuns.delete(id); });
+  return h('article', { class: 'run' },
+    h('div', { class: 'run-head' },
+      h('div', null, h('h3', { text: title }), h('p', { class: 'run-meta', text: meta })),
+      state.db ? deleteButton(id) : null),
+    details);
+}
+function deleteButton(id) {
+  const btn = h('button', { type: 'button', class: 'btn-ghost', text: 'Entfernen' });
+  let armed = false, timer = null;
+  btn.addEventListener('click', async () => {
+    if (!armed) {
+      armed = true;
+      btn.textContent = 'Wirklich entfernen?';
+      btn.classList.add('armed');
+      timer = setTimeout(() => { armed = false; btn.textContent = 'Entfernen'; btn.classList.remove('armed'); }, 4000);
+      return;
+    }
+    clearTimeout(timer);
+    btn.disabled = true;
+    try { state.db.remove(id); }
+    catch { btn.disabled = false; btn.textContent = 'Entfernen fehlgeschlagen'; }
+  });
+  return btn;
+}
+function setRunsNote(text) { $('runs-note').textContent = text; $('runs-note').hidden = !text; }
+function renderRuns() {
+  state.runsDirty = false;
+  const box = $('runs');
+  box.replaceChildren();
+  if (!state.db) return;
+  if (!state.runs.length) {
+    box.append(h('p', { class: 'empty-state', text: 'Noch keine gespeicherten Läufe. Starte oben eine Messung: Jeder fertige Lauf landet hier. Gespeichert wird nur in diesem Browser; für andere Browser und Geräte lade die Läufe als JSON oder kopiere sie als Markdown.' }));
+    return;
+  }
+  if (!state.openInit) { state.openRuns.add(state.runs[0].id); state.openInit = true; }
+  for (const { id, data } of state.runs) box.append(runCard(id, data));
+}
+
+// ---------- markdown ----------
+const cell = (v) => String(v ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ');
+function mdForRun(d) {
+  const env = d.env || {};
+  const head = `### ${cell(d.note || 'Lauf')}: ${[env.browser, env.os, env.gpu].filter(Boolean).map(cell).join(', ')}, Last ${cell(d.load)}, ${cell(d.durationS)} s, ${cell(d.vsyncHz ?? '?')} Hz, ${cell(d.createdAt || '')}`;
+  const lines = [head, '', '| Szenario | Schritt | Backend | Haupt-Canvas | Bilder/s | CPU p50/p95 ms | Kopie klein p50/p95 ms | Kopie voll p50/p95 ms | Abw. klein/voll | Befund |', '|---|---|---|---|---:|---:|---:|---:|---:|---|'];
+  for (const r of (Array.isArray(d.results) ? d.results : [])) {
+    if (!r || typeof r !== 'object') continue;
+    const lead = `| ${cell(r.scenario)} | ${cell(r.step)} | ${cell(BACKEND_NAMES[r.backend] || r.backend)} | ${cell(r.size ?? r.sizeId)} |`;
+    if (r.error) { lines.push(`${lead} | | | | | Fehler: ${cell(r.error)} |`); continue; }
+    lines.push(`${lead} ${fmt(r.fps)} | ${fmtPair(r.cpuP50, r.cpuP95)} | ${fmtPair(r.smallP50, r.smallP95)} | ${fmtPair(r.fullP50, r.fullP95)} | ${diffText(r)} | ${cell(r.finding)} |`);
+  }
+  return lines.join('\n');
+}
+function buildMarkdown() {
+  const docs = state.runs.length ? state.runs.map((r) => r.data) : (state.session.length ? [currentDoc()] : []);
+  return docs.map(mdForRun).join('\n\n');
+}
+
+// ---------- persistence ----------
+let runStartedAt = null;
+function currentDoc() {
+  return {
+    createdAt: (runStartedAt || new Date()).toISOString(),
+    note: $('note').value.trim().slice(0, 120),
+    env: { browser: state.env.browser, os: state.env.os, gpu: state.env.gpu, deviceDpr: state.env.deviceDpr, ua: state.env.ua },
+    vsyncHz: state.vsyncMs ? Math.round(1000 / state.vsyncMs) : null,
+    load: $('load').value,
+    instances: LOADS[$('load').value],
+    durationS: Number($('duration').value),
+    preview: `${PREVIEW.w}x${PREVIEW.h}`,
+    three: state.T ? `0.${state.T.REVISION}` : null,
+    bench: 'host-1',
+    results: state.session,
+  };
+}
+function saveRun(doc) {
+  try {
+    state.db.add(doc);
+    setStatus('Messung fertig und in diesem Browser gespeichert.', 'good');
+  } catch (e) {
+    setStatus('Messung fertig, aber nicht gespeichert (' + msg(e) + '). Kopiere die Werte als Markdown.', 'bad');
+  }
+}
+/** Runs live in this browser's localStorage; JSON and Markdown carry them elsewhere. */
+function initDb() {
+  const read = () => {
+    try { const v = JSON.parse(localStorage.getItem(RUNS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  };
+  const show = (runs) => {
+    state.runs = runs;
+    if (state.running) state.runsDirty = true; else renderRuns();
+  };
+  const write = (runs) => { localStorage.setItem(RUNS_KEY, JSON.stringify(runs)); show(runs); };
+  state.db = {
+    add(data) { write([{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, data }, ...read()].slice(0, 200)); },
+    remove(id) { write(read().filter((r) => r.id !== id)); },
+  };
+  setRunsNote('');
+  show(read());
+}
+function downloadJson() {
+  const docs = state.runs.length ? state.runs.map((r) => r.data) : (state.session.length ? [currentDoc()] : []);
+  if (!docs.length) { setRunsNote('Es gibt noch nichts herunterzuladen.'); return; }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(docs, null, 2)], { type: 'application/json' }));
+  const name = `host-canvas-${(state.env.browser || 'browser').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+  h('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------- still frame at rest ----------
+function showStill() {
+  if (!state.T || state.running || state.still || state.stillPromise) return;
+  const size = { id: 'still', label: 'Standbild', w: 1280, h: 720, dpr: Math.min(2, window.devicePixelRatio || 1) };
+  const built = buildScene(LOADS.leicht);
+  state.stillPromise = glRig(size, built).then((rig) => {
+    state.still = { rig, built };
+    clearStage();
+    $('slot-a').append(rig.host);
+    mountStage(size, rig.preview, 'Standbild · Host in Slot 1 · WebGL · leichte Szene');
+    requestAnimationFrame((ts) => { try { rig.frameHost(ts + 9000); } catch { /* the still is decoration */ } });
+  }).catch((e) => {
+    built.dispose();
+    setCaption('Die Szene konnte nicht gezeigt werden: ' + msg(e));
+  }).finally(() => { state.stillPromise = null; });
+}
+async function disposeStill() {
+  if (state.stillPromise) { try { await state.stillPromise; } catch { /* handled above */ } }
+  if (state.still) { state.still.rig.dispose(); state.still.built.dispose(); state.still = null; }
+}
+
+// ---------- run the jobs ----------
+async function start(ev) {
+  if (ev) ev.preventDefault();
+  if (state.running || !state.T) return;
+  const jobs = buildJobs();
+  if (!jobs.length) { setStatus('Wähle mindestens ein Szenario und eine Größe.', 'warn'); return; }
+  storage.set(NOTE_KEY, $('note').value);
+  state.running = true;
+  state.abort = new AbortController();
+  state.session = [];
+  runStartedAt = new Date();
+  setRunning(true);
+  setStatus('Messung läuft. Lass den Tab sichtbar.', '');
+  renderSession();
+  await disposeStill();
+  const vs = await estimateVsync();
+  if (vs && vs < state.vsyncMs) { state.vsyncMs = vs; renderEnv(); }
+  $('stage').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  const emit = (row) => { state.session.push(row); renderSession(); };
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i];
+    setProgress(i, jobs.length, job);
+    try {
+      await job.run(state.abort.signal, emit);
+    } catch (e) {
+      if (e === ABORT) break;
+      emit({ ...rowBase(job.scenario, job.backend, job.size), step: 'Abgebrochen', error: msg(e) });
+    }
+    if (state.abort.signal.aborted) break;
+    await sleep(PAUSE_MS);
+  }
+  const aborted = state.abort.signal.aborted;
+  $('bar').style.width = '100%';
+  state.running = false;
+  setRunning(false);
+  clearStage();
+  renderSession();
+  if (aborted) setStatus('Abgebrochen. Unvollständige Läufe werden nicht gespeichert.', 'warn');
+  else if (state.session.length) await saveRun(currentDoc());
+  if (state.runsDirty) renderRuns();
+  showStill();
+}
+
+// ---------- boot ----------
+function boot() {
+  const { browser, os } = parseBrowser();
+  state.env = {
+    browser, os, gpu: gpuName(),
+    deviceDpr: round2(window.devicePixelRatio || 1),
+    webgpu: 'gpu' in navigator,
+    ua: navigator.userAgent.slice(0, 300),
+  };
+  renderEnv();
+  estimateVsync().then((ms) => { if (ms) { state.vsyncMs = ms; renderEnv(); } });
+
+  $('modes').replaceChildren(...HIDE_MODES.map((m) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', id: 'm-' + m.id, name: 'mode', value: m.id, checked: true }), m.label)));
+  $('session-head').replaceChildren(tableHeadRow());
+  if (!state.env.webgpu) {
+    const el = $('b-webgpu');
+    el.checked = false;
+    el.disabled = true;
+    el.dataset.off = '1';
+    el.parentElement.classList.add('is-off');
+    $('webgpu-hint').hidden = false;
+  }
+  $('note').value = storage.get(NOTE_KEY) || `${browser}, ${os}`;
+  $('setup').addEventListener('submit', start);
+  $('setup').addEventListener('change', updateEstimate);
+  $('cancel').addEventListener('click', () => { if (state.abort) state.abort.abort(); });
+  $('save-json').addEventListener('click', downloadJson);
+  $('copy-md').addEventListener('click', () => {
+    const md = buildMarkdown();
+    const fallback = () => {
+      const ta = $('md-fallback');
+      ta.value = md;
+      ta.hidden = false;
+      ta.focus();
+      ta.select();
+      setRunsNote('Kopieren war nicht erlaubt. Der Text ist markiert, kopiere ihn mit Strg+C oder ⌘C.');
+    };
+    if (!md) { setRunsNote('Es gibt noch nichts zu kopieren.'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).then(() => setRunsNote('Als Markdown kopiert.'), fallback);
+    } else fallback();
+  });
+  updateEstimate();
+  renderSession();
+  initDb();
+
+  import('three/webgpu').then((T) => {
+    state.T = T;
+    $('start').disabled = false;
+    setStatus('Bereit.', '');
+    showStill();
+  }).catch((e) => {
+    setStatus('three.js konnte nicht geladen werden: ' + msg(e), 'bad');
+    $('stage-empty').textContent = 'three.js konnte nicht geladen werden.';
+  });
+}
+boot();
+</script>
+</body>
+</html>
